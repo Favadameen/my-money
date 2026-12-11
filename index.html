@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My money</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My money"><meta name="theme-color" content="#0b1f4b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, personal; a money book opened several times a day
+   IDEA: a passbook with two pockets, Oman and India, and a page per month
+   PICTURE: balances in the blue band, the monthly spending bars, then the months themselves
+   COLOUR and TYPE: oxford blue band, white sheets, magenta spending, teal income, saffron India; Red Hat Display + Text
+   LAYOUT: one column on phone; two columns above 900px; floating Add button */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#070f26);--card:light-dark(#fff,#0e1a3d);--ink:light-dark(#0b1f4b,#e8ecf6);--mute:light-dark(#5b6784,#94a0c2);--line:light-dark(#dfe4ee,#1d2b54);--band:light-dark(#0b1f4b,#0d2258);--acc:#e0115f;--inc:light-dark(#0b7d64,#33c39c);--rem:light-dark(#c96a00,#f39a2e);--soft:light-dark(#f4f6fa,#13224b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{background:var(--band);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) max(5vw,16px) 24px}
+.wrap{max-width:1100px;margin:0 auto}
+.top{display:flex;align-items:center;gap:8px}
+.top h1{font-size:20px;margin:0 auto 0 0}.top .mt{font:700 17px "Red Hat Display",sans-serif;flex:1;text-align:center;white-space:nowrap}
+.ib{min-width:44px;height:44px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff14;display:grid;place-items:center;font-size:18px;color:#fff;padding:0 10px;white-space:nowrap}
+.lbl{font-size:14px;opacity:.8;margin-top:16px}
+.big{font-size:clamp(34px,10vw,52px);font-weight:700;line-height:1.05;white-space:nowrap}
+.big small{font-size:.42em;font-weight:500;opacity:.8;margin-right:6px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.duo .big{font-size:clamp(24px,7vw,40px)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.st{background:#ffffff12;border-radius:14px;padding:10px 12px}.st span{display:block;font-size:13px;opacity:.8}.st b{font-weight:600;white-space:nowrap;font-size:15px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#ffffff14;border-radius:14px;padding:4px;margin-top:16px}
+.tabs button{border:0;background:none;color:#fff;border-radius:10px;min-height:44px;font-weight:600}
+.tabs button[aria-pressed=true]{background:#fff;color:#0b1f4b}
+.status{font-size:13px;opacity:.85;margin-top:10px;min-height:1em}
+main{max-width:1100px;margin:0 auto;padding:16px max(4vw,12px);display:grid;gap:16px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}.side{position:sticky;top:16px}}
+.side{display:grid;gap:16px}
+.card{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 1px 0 var(--line)}
+.card h2{font-size:17px;margin:0 0 12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.card h2 small{font:500 13px "Red Hat Text",sans-serif;color:var(--mute)}
+.wal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.wal h3{font-size:14px;color:var(--mute);margin:0 0 4px;font-weight:500}
+.wl{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}.wl b{white-space:nowrap;font-weight:600}
+.neg{color:var(--acc)}
+.mini{display:inline-grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:10px;padding:3px;gap:3px}
+.mini button{border:0;background:none;border-radius:8px;min-height:36px;padding:0 12px;font-size:14px;font-weight:600}
+.mini button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0003}
+.chart{display:grid;gap:6px;height:200px;align-items:end}
+.col{border:0;background:none;padding:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.col i{display:block;width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:var(--ink);opacity:.8;min-height:2px}
+.col.now i{background:var(--acc);opacity:1}
+.col .v{font-size:12px;color:var(--mute);white-space:nowrap}.col .ml{font-size:13px;color:var(--mute)}
+.avg{font-size:13px;color:var(--mute);margin-top:10px}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:14px 2px;text-align:left;min-height:64px}
+.mrow:hover,.row:hover{background:var(--soft)}
+.mrow .m{flex:1}.mrow .m b{display:block;font:700 17px "Red Hat Display",sans-serif}.mrow .m span{display:block;font-size:14px;color:var(--mute)}
+.mrow .a{text-align:right;white-space:nowrap}.mrow .a span{display:block;font-size:13px;color:var(--mute)}
+.chev{color:var(--mute);font-size:20px}
+.bars{display:grid;gap:10px}
+.bar .t{display:flex;justify-content:space-between;gap:8px;font-size:15px}.bar .t b{font-weight:600;white-space:nowrap}
+.bar .tr{height:8px;border-radius:8px;background:var(--soft);margin-top:4px;overflow:hidden}.bar .tr i{display:block;height:100%;background:var(--acc);border-radius:8px}
+.empty{color:var(--mute);font-size:15px;padding:6px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 14px;min-height:40px;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.day{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding:14px 2px 4px;border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;text-align:left;min-height:56px}
+.dot{width:10px;height:10px;border-radius:9px;flex:none}
+.row .m{flex:1}.row .m b{display:block;font-weight:600}.row .m span{display:block;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .a{text-align:right;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}.row .a span{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.exp{color:var(--acc)}.inc{color:var(--inc)}.rem{color:var(--rem)}.move{color:var(--mute)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));height:56px;padding:0 24px;border-radius:28px;border:0;background:var(--acc);color:#fff;font:700 17px "Red Hat Display",sans-serif;box-shadow:0 8px 24px #e0115f55;z-index:5}
+.ov{position:fixed;inset:0;background:#030a1d99;display:none;align-items:flex-end;justify-content:center;z-index:10}
+.ov.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:540px;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+@media(min-width:600px){.ov{align-items:center}.sheet{border-radius:22px}}
+@media(prefers-reduced-motion:no-preference){.ov.on .sheet{animation:up .22s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.4}}}
+.sheet h2{font-size:20px;margin:0 0 14px;display:flex;justify-content:space-between;align-items:center}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:12px;padding:4px;gap:4px;margin-bottom:10px}
+.seg button{border:0;background:none;border-radius:9px;min-height:40px;font-weight:600;font-size:14px;padding:0 4px}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0003}
+label,.sl{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;font-size:16px}
+.amt{display:flex;gap:8px;align-items:center}.amt .cur{font:700 18px "Red Hat Display",sans-serif;min-width:52px;text-align:center}.amt input{font:700 24px "Red Hat Display",sans-serif}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hint{font-size:13px;color:var(--mute);margin-top:4px}
+.acts{display:flex;gap:10px;margin-top:18px}
+.btn{flex:1;min-height:48px;border-radius:14px;border:0;background:var(--ink);color:var(--card);font-weight:600;font-size:16px;padding:0 16px}
+.btn.ghost{background:var(--soft);color:var(--ink)}.att a{color:var(--inc);font-weight:600}
+.btn.del{background:none;color:var(--acc);border:1px solid var(--acc);flex:none}
+.x{width:44px;height:44px;border-radius:12px;border:0;background:var(--soft);font-size:20px;flex:none}
+.cats .chip{display:inline-flex;gap:6px;align-items:center}.cats .x{width:28px;height:28px;font-size:16px}
+.addc{display:flex;gap:8px}.addc .btn{flex:none}
+.wg{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px}
+.wg>b{display:block;margin-bottom:4px}
+.wrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:6px;margin-top:6px}
+.wrow.add{grid-template-columns:minmax(0,1fr) auto}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--card);border-radius:12px;padding:10px 14px;display:none;gap:12px;align-items:center;z-index:20;font-size:15px;max-width:92vw}
+.toast.on{display:flex}.toast button{border:0;background:none;color:var(--acc);font-weight:700;min-height:36px}
+.foot{font-size:13px;color:var(--mute);text-align:center;padding:8px}
+@media(max-width:400px){.duo .big{font-size:22px}.stats .st{padding:8px}}
+</style></head><body>
+<header class="band"><div class="wrap" id="band"></div></header>
+<main id="main"></main>
+<p class="foot">Saved in your private GitHub data, so the same entries show on your phone and laptop.</p>
+<button class="fab" id="addBtn">+ Add</button>
+
+<div class="ov" id="ov"><form class="sheet" id="form" autocomplete="off">
+  <h2><span id="fTitle">Add entry</span><button type="button" class="x" data-close aria-label="Close">×</button></h2>
+  <div class="seg" id="fSide"><button type="button" data-s="om">Oman (OMR)</button><button type="button" data-s="in">India (₹)</button></div>
+  <div class="seg" id="fKind"><button type="button" data-k="exp">Expense</button><button type="button" data-k="inc">Income</button><button type="button" data-k="rem">Send home</button><button type="button" data-k="move">Move</button></div>
+  <label for="fAmt" id="amtLbl">Amount</label>
+  <div class="amt"><span class="cur" id="fCur">OMR</span><input id="fAmt" type="number" inputmode="decimal" step="any" min="0" placeholder="0.000" required></div>
+  <label for="fNote">Description</label><input id="fNote" placeholder="What was it? e.g. Lulu weekly shop">
+  <div class="two" id="wBox"><div id="fromBox"><label for="fW" id="wLbl">Wallet</label><select id="fW"></select></div><div id="toBox"><label for="fTo" id="toLbl">To</label><select id="fTo"></select></div></div>
+  <div id="remBox">
+    <div class="two"><div><label for="fRate">Bank rate (₹ per OMR)</label><input id="fRate" type="number" inputmode="decimal" step="any" min="0" placeholder="e.g. 220.50"></div>
+    <div><label for="fInr">₹ received</label><input id="fInr" type="number" inputmode="decimal" step="any" min="0" placeholder="0"></div></div>
+    <label for="fFee">Fee (OMR)</label><input id="fFee" type="number" inputmode="decimal" step="any" min="0" placeholder="0.000">
+    <div class="hint">Type the rate from your bank receipt and the rupees fill in, or type the rupees and the rate fills in.</div>
+  </div>
+  <div id="catBox"><span class="sl">Category</span><div class="chips" id="fCats"></div>
+    <div class="addc" id="newCat" hidden><input id="fNewCat" placeholder="New category name" maxlength="30"><button type="button" class="btn" id="fNewCatAdd">Add</button></div></div>
+  <label for="fDate">Date</label><input id="fDate" type="date" required>
+  <div id="attBox"><span class="sl">Invoice or receipt</span>
+    <div class="addc"><label class="btn ghost" for="fFile" id="fFileLbl" style="margin:0;display:flex;align-items:center;justify-content:center;color:var(--ink)">Attach photo or PDF</label><input type="file" id="fFile" accept="image/*,application/pdf" hidden></div>
+    <div class="hint" id="attInfo">Saved privately in your GitHub data, in the invoices folder.</div></div>
+  <div class="acts"><button type="button" class="btn del" id="fDel" hidden>Delete</button><button class="btn" id="fSave">Save</button></div>
+</form></div>
+
+<div class="ov" id="ovS"><div class="sheet">
+  <h2>Settings<button type="button" class="x" data-close aria-label="Close">×</button></h2>
+  <span class="sl">Wallets and starting balances</span>
+  <div class="hint">Type what each wallet held before you started tracking. Balances then follow your entries.</div>
+  <div id="sWal"></div>
+  <div id="sCats"></div>
+  <span class="sl">Your data</span>
+  <div class="acts" style="margin-top:4px"><button type="button" class="btn" id="dlTotals">Download monthly totals</button><a class="btn ghost" id="sheetLink" href="#" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none">Open on GitHub</a></div>
+  <div class="hint">Everything is in data.json in your private my-money-data repository. Monthly totals are also saved there as totals.csv at the start of each month.</div>
+  <button type="button" class="btn ghost" id="forget" style="margin-top:14px;width:100%">Remove the key from this device</button>
+</div></div>
+<div class="ov" id="ovK"><form class="sheet" id="keyForm">
+  <h2>Connect your data</h2>
+  <p style="margin:0 0 8px">This app keeps your money data in your private GitHub repository <b>my-money-data</b>. Each phone or laptop needs a key once.</p>
+  <ol style="padding-left:20px;margin:0;font-size:15px">
+    <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a></li>
+    <li>Name it "My money". Expiration: the longest offered.</li>
+    <li>Repository access: <b>Only select repositories</b> → <b>my-money-data</b>.</li>
+    <li>Permissions → Repository → <b>Contents: Read and write</b>.</li>
+    <li>Click Generate, copy the key, and paste it below.</li></ol>
+  <label for="keyIn">Your key</label><input id="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+  <div class="hint" id="keyMsg">The key stays on this device only.</div>
+  <div class="acts"><button class="btn" id="keySave">Connect</button></div>
+</form></div>
+<div class="ov" id="ovV"><div class="sheet"><h2>Invoice<button type="button" class="x" data-close aria-label="Close">×</button></h2><div id="viewBody" class="empty">Loading…</div></div></div>
+<div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo" hidden>Undo</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const n3=n=>(+n||0).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+const n2=n=>(+n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const plain=(s,n)=>s==='in'?n2(n):n3(n);
+const money=(s,n)=>(s==='in'?'₹':'OMR ')+plain(s,n);
+const signed=(s,n)=>(n<0?'−':'')+money(s,Math.abs(n));
+const bigM=(s,n)=>`<small>${s==='in'?'₹':'OMR'}</small>${esc((n<0?'−':'')+plain(s,Math.abs(n)))}`;
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const mLabel=m=>MN[+m.slice(5)-1]+' '+m.slice(0,4);
+const SN={om:'Oman',in:'India'};
+const DEF={cats:{om:{exp:['Grocery','Petrol','Shopping','Hospital','Personal','Rent','Bills','Eating out','Other'],inc:['Salary','Freelance','Extra']},in:{exp:['Family','Grocery','Shopping','Hospital','Personal','Bills','Loan / EMI','Other'],inc:['Interest','Extra']}},
+  wallets:[{id:'om-bank',name:'Bank',side:'om',open:0},{id:'om-cash',name:'Cash in hand',side:'om',open:0},{id:'in-bank',name:'Bank',side:'in',open:0},{id:'in-cash',name:'Cash in hand',side:'in',open:0}],rate:null};
+const S={rows:[],cfg:clone(DEF),loaded:false,view:'home',month:today().slice(0,7),side:'om',chart:'om',filter:'all',status:'Loading your entries…',url:'',edit:null,f:{side:'om',kind:'exp',cat:null},inrTouched:false};
+
+const sideOf=r=>r.side==='in'||r.side==='om'?r.side:(r.cur==='INR'?'in':'om');
+const wallets=s=>S.cfg.wallets.filter(w=>w.side===s);
+const firstW=s=>(wallets(s)[0]||{}).id||'';
+const wName=id=>(S.cfg.wallets.find(w=>w.id===id)||{}).name||'Wallet';
+function norm(r){const side=sideOf(r);const o={...r,side,amt:num(r.amt),fee:num(r.fee),rate:num(r.rate),inr:num(r.inr),ts:num(r.ts),date:String(r.date),month:String(r.month),id:String(r.id)};
+  o.wallet=o.wallet||firstW(side);if(o.kind==='rem')o.to=o.to||firstW('in');return o}
+function setCfg(c){c=c||{};const d=clone(DEF);
+  if(c.cats&&c.cats.om&&c.cats.in){for(const s of ['om','in'])for(const k of ['exp','inc'])if(Array.isArray(c.cats[s][k])&&c.cats[s][k].length)d.cats[s][k]=c.cats[s][k].map(String)}
+  else{if(Array.isArray(c.exp)&&c.exp.length)d.cats.om.exp=c.exp.map(String);if(Array.isArray(c.inc)&&c.inc.length)d.cats.om.inc=c.inc.map(String)}
+  if(Array.isArray(c.wallets)&&c.wallets.length)d.wallets=c.wallets.filter(w=>w&&w.id&&(w.side==='om'||w.side==='in')).map(w=>({id:String(w.id),name:String(w.name||'Wallet'),side:w.side,open:num(w.open)}));
+  d.rate=num(c.rate)||null;S.cfg=d}
+function apply(res){setCfg(res.cfg);S.rows=(res.rows||[]).map(norm);if(res.url){S.url=res.url;$('#sheetLink').href=res.url}S.loaded=true;S.status='';render()}
+
+/* sums */
+function tot(m){const t={oi:0,oe:0,sent:0,fee:0,recv:0,ii:0,ie:0,cats:{om:{},in:{}}};
+  for(const r of S.rows){if(r.month!==m)continue;
+    if(r.kind==='rem'){t.sent+=r.amt;t.fee+=r.fee;t.recv+=r.inr}
+    else if(r.kind==='inc'){if(r.side==='in')t.ii+=r.amt;else t.oi+=r.amt}
+    else if(r.kind==='exp'){if(r.side==='in')t.ie+=r.amt;else t.oe+=r.amt;const c=t.cats[r.side],k=r.cat||'Other';c[k]=(c[k]||0)+r.amt}}
+  t.oleft=t.oi-t.oe-t.sent-t.fee;t.ileft=t.recv+t.ii-t.ie;return t}
+function balances(){const b={};for(const w of S.cfg.wallets)b[w.id]=w.open;const add=(id,v)=>{if(id in b)b[id]+=v};
+  for(const r of S.rows){if(r.kind==='exp')add(r.wallet,-r.amt);else if(r.kind==='inc')add(r.wallet,r.amt);
+    else if(r.kind==='rem'){add(r.wallet,-(r.amt+r.fee));add(r.to,r.inr)}else if(r.kind==='move'){add(r.wallet,-r.amt);add(r.to,r.amt)}}
+  return b}
+function months(){const set=new Set(S.rows.map(r=>r.month).filter(m=>/^\d{4}-\d\d$/.test(m)));set.add(today().slice(0,7));return [...set].sort().reverse()}
+function shiftM(m,n){const [y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
+const short=n=>n>=100000?Math.round(n/1000)+'k':n>=1000?(n/1000).toFixed(1).replace('.0','')+'k':String(Math.round(n));
+
+/* views */
+function render(){if(S.view==='home')renderHome();else renderMonth()}
+function walletList(s,b){const ws=wallets(s);return ws.length?ws.map(w=>`<div class="wl"><span>${esc(w.name)}</span><b class="${b[w.id]<0?'neg':''}">${esc(signed(s,b[w.id]))}</b></div>`).join(''):'<div class="empty">No wallets. Add one in Settings.</div>'}
+function renderHome(){
+  const b=balances(),sum=s=>wallets(s).reduce((a,w)=>a+b[w.id],0);
+  $('#band').innerHTML=`<div class="top"><h1>My money</h1><button class="ib" data-act="settings" aria-label="Settings">⚙</button></div>
+    <div class="duo"><div><div class="lbl">Oman balance</div><div class="big">${bigM('om',sum('om'))}</div></div><div><div class="lbl">India balance</div><div class="big">${bigM('in',sum('in'))}</div></div></div>
+    <div class="status">${esc(S.status)}</div>`;
+  const narrow=matchMedia('(max-width:520px)').matches,N=narrow?6:12,cur=today().slice(0,7);
+  const ms=[];for(let i=N-1;i>=0;i--)ms.push(shiftM(cur,-i));
+  const vals=ms.map(m=>{const t=tot(m);return S.chart==='om'?t.oe:t.ie}),mx=Math.max(...vals,1),used=vals.filter(v=>v>0);
+  const avg=used.length?used.reduce((a,v)=>a+v,0)/used.length:0;
+  const list=months().map(m=>{const t=tot(m);return `<button class="mrow" data-month="${m}"><span class="m"><b>${esc(mLabel(m))}</b><span>Oman spent ${esc(money('om',t.oe))} · India spent ${esc(money('in',t.ie))}</span></span><span class="a"><b class="${t.oleft<0?'neg':''}">${esc(signed('om',t.oleft))}</b><span>left in Oman</span></span><span class="chev">›</span></button>`}).join('');
+  $('#main').innerHTML=`<div class="side">
+    <section class="card"><h2>Total spent by month <span class="mini"><button data-cs="om" aria-pressed="${S.chart==='om'}">Oman</button><button data-cs="in" aria-pressed="${S.chart==='in'}">India</button></span></h2>
+      <div class="chart" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${ms.map((m,i)=>`<button class="col${m===cur?' now':''}" data-month="${m}" aria-label="${esc(mLabel(m))}: ${esc(money(S.chart,vals[i]))}"><span class="v">${vals[i]?esc(short(vals[i])):''}</span><i style="height:${(vals[i]/mx*78).toFixed(1)}%"></i><span class="ml">${MN[+m.slice(5)-1].slice(0,3)}</span></button>`).join('')}</div>
+      <div class="avg">${avg?'Average '+esc(money(S.chart,avg))+' a month. Tap a bar to open that month.':'Spending shows here once you add expenses.'}</div></section>
+    <section class="card"><h2>Wallets <small>balance now</small></h2><div class="wal"><div><h3>Oman</h3>${walletList('om',b)}</div><div><h3>India</h3>${walletList('in',b)}</div></div></section>
+  </div>
+  <section class="card"><h2>Months</h2>${list}</section>`;
+}
+function renderMonth(){
+  const m=S.month,s=S.side,t=tot(m),b=balances();
+  const bal=wallets(s).reduce((a,w)=>a+b[w.id],0);
+  const stats=s==='om'?[['Income',t.oi],['Spent',t.oe],['Balance left',bal]]:[['Received',t.recv+t.ii],['Spent',t.ie],['Balance left',bal]];
+  $('#band').innerHTML=`<div class="top"><button class="ib" data-act="home">‹ Months</button><span class="mt">${esc(mLabel(m))}</span><button class="ib" data-act="prev" aria-label="Previous month">‹</button><button class="ib" data-act="next" aria-label="Next month">›</button></div>
+    <div class="tabs"><button data-side="om" aria-pressed="${s==='om'}">Oman · OMR</button><button data-side="in" aria-pressed="${s==='in'}">India · ₹</button></div>
+    <div class="lbl">Left this month in ${SN[s]}</div><div class="big">${bigM(s,s==='om'?t.oleft:t.ileft)}</div>
+    <div class="stats">${stats.map(([l,v])=>`<div class="st"><span>${l}</span><b>${esc(plain(s,v))}</b></div>`).join('')}</div>
+    <div class="status">${esc(S.status)}</div>`;
+  const cats=Object.entries(t.cats[s]).sort((a,b)=>b[1]-a[1]),spent=s==='om'?t.oe:t.ie,mx=cats.length?cats[0][1]:1;
+  const rems=S.rows.filter(r=>r.month===m&&r.kind==='rem').sort((a,b)=>a.date<b.date?1:-1);
+  const f=S.filter,L=S.rows.filter(r=>r.month===m&&(r.side===s||(s==='in'&&r.kind==='rem')))
+    .filter(r=>f==='all'||(f==='tr'?(r.kind==='rem'||r.kind==='move'):r.kind===f))
+    .sort((a,b)=>a.date===b.date?b.ts-a.ts:(a.date<b.date?1:-1));
+  let h='',d='';
+  for(const r of L){if(r.date!==d){d=r.date;const ds=L.filter(x=>x.date===d&&x.kind==='exp').reduce((a,x)=>a+x.amt,0);
+    h+=`<div class="day"><span>${esc(new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))}</span><span>${ds?'Spent '+esc(plain(s,ds)):''}</span></div>`}
+    h+=row(r,s)}
+  $('#main').innerHTML=`<div class="side">
+    <section class="card"><h2>Where it went <small>${spent?esc(money(s,spent)):''}</small></h2><div class="bars">${cats.length?cats.map(([c,v])=>`<div class="bar"><div class="t"><span>${esc(c)}</span><b>${esc(plain(s,v))} <small style="color:var(--mute);font-weight:500">${Math.round(v/spent*100)}%</small></b></div><div class="tr"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div></div>`).join(''):'<div class="empty">No spending in '+SN[s]+' this month.</div>'}</div></section>
+    <section class="card"><h2>Balance left in ${SN[s]} <small>${esc(signed(s,bal))}</small></h2>${walletList(s,b)}${rems.length?'<div class="hint" style="margin-top:10px">'+esc(s==='om'?'Sent home this month: '+money('om',t.sent)+' ('+money('in',t.recv)+')':'Received from Oman this month: '+money('in',t.recv))+'</div>':''}</section>
+  </div>
+  <section class="card"><h2>Entries <small>${L.length?L.length+(L.length>1?' entries':' entry'):''}</small></h2>
+    <div class="chips">${[['all','All'],['exp','Spent'],['inc','Income'],['tr','Transfers']].map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${f===k}">${l}</button>`).join('')}</div>
+    ${h||'<div class="empty">No entries here yet. Tap + Add.</div>'}</section>`;
+}
+function row(r,s){
+  const k=r.kind;let title,sub,amt,under='',cls=k;
+  if(k==='rem'&&s==='om'){title='Sent to India';sub=[r.rate?'@ ₹'+r.rate.toFixed(2):'',wName(r.wallet)+' → '+wName(r.to)].filter(Boolean);amt='−'+money('om',r.amt);under=money('in',r.inr)+(r.fee?' · fee '+n3(r.fee):'')}
+  else if(k==='rem'){title='From Oman';sub=['into '+wName(r.to)];amt='+'+money('in',r.inr);under=money('om',r.amt)+(r.rate?' @ '+r.rate.toFixed(2):'');cls='inc'}
+  else if(k==='move'){title='Moved';sub=[wName(r.wallet)+' → '+wName(r.to)];amt=money(s,r.amt)}
+  else{title=r.cat||'Other';sub=k==='exp'?[]:[wName(r.wallet)];amt=(k==='exp'?'−':'+')+money(s,r.amt)}
+  if(r.note)sub.unshift(r.note);if(r.att)sub.push('invoice attached');
+  return `<button class="row" data-id="${esc(r.id)}"><i class="dot" style="background:var(--${cls==='exp'?'acc':cls==='move'?'mute':cls})"></i><span class="m"><b>${esc(title)}</b><span>${esc(sub.join(' · '))}</span></span><span class="a ${cls}">${esc(amt)}${under?'<span>'+esc(under)+'</span>':''}</span></button>`;
+}
+
+/* server */
+/* GitHub storage: data.json and invoices/ in a private repository */
+const OWNER='Favadameen',REPO='my-money-data',FILE='data.json';
+let TOKEN='';try{TOKEN=localStorage.getItem('mm_key')||''}catch(e){}
+let DB=null,SHA=null;
+async function gh(path,opt={}){const r=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/'+path,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+TOKEN,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.headers||{})}});
+  if(!r.ok){const e=new Error('GitHub '+r.status);e.status=r.status;throw e}return r}
+const b64=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)};
+const enc=s=>b64(new TextEncoder().encode(s).buffer);
+const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function pull(){
+  try{const j=await (await gh('contents/'+FILE)).json();SHA=j.sha;
+    const txt=j.content?dec(j.content):await (await gh('contents/'+FILE,{headers:{Accept:'application/vnd.github.raw+json'}})).text();DB=JSON.parse(txt)}
+  catch(e){if(e.status===404){DB={rows:[],cfg:{}};SHA=null}else throw e}
+  if(!Array.isArray(DB.rows))DB.rows=[];if(!DB.cfg||typeof DB.cfg!=='object')DB.cfg={}}
+async function put(path,content,msg,sha){const r=await gh('contents/'+path,{method:'PUT',body:JSON.stringify({message:msg,content,...(sha?{sha}:{})})});return (await r.json()).content.sha}
+async function mutate(fn,msg){for(let i=0;i<3;i++){try{if(!DB||i)await pull();fn(DB);SHA=await put(FILE,enc(JSON.stringify(DB,null,0)),msg,SHA);return}catch(e){if((e.status===409||e.status===422)&&i<2)continue;throw e}}}
+const snap=()=>({rows:JSON.parse(JSON.stringify(DB.rows)),cfg:JSON.parse(JSON.stringify(DB.cfg)),url:'https://github.com/'+OWNER+'/'+REPO});
+const API={
+  async getAll(){await pull();monthly();return snap()},
+  async saveEntry(e){await mutate(db=>{const i=db.rows.findIndex(r=>r.id===e.id);if(i>=0)db.rows[i]=e;else db.rows.push(e)},'Save '+e.kind+' '+e.date);return snap()},
+  async deleteEntry(id){await mutate(db=>{db.rows=db.rows.filter(r=>r.id!==id)},'Delete entry');return snap()},
+  async saveCfg(c){await mutate(db=>{db.cfg=c},'Update settings');return true},
+  async uploadFile(name,mime,data){const path='invoices/'+today()+'-'+Date.now().toString(36)+'-'+String(name).replace(/[^\w.\-]+/g,'_').slice(-60);await put(path,data,'Add invoice');return {id:path,url:'gh:'+path}}};
+const run=(fn,...a)=>{if(!TOKEN){askKey();return Promise.reject(new Error('nokey'))}return API[fn](...a).catch(e=>{if(e.status===401||e.status===403||e.status===404&&fn!=='getAll'){askKey('Your key doesn’t work anymore. Make a new one and paste it here.')}throw e})};
+function totalsCsv(){const ms=[...new Set(S.rows.map(r=>r.month))].filter(m=>/^\d{4}-\d\d$/.test(m)).sort().reverse();
+  return ['Month,Oman income (OMR),Oman spent (OMR),Sent to India (OMR),Transfer fees (OMR),Oman left (OMR),India received from Oman (INR),India other income (INR),India spent (INR),India left (INR)']
+    .concat(ms.map(m=>{const t=tot(m);return [m,t.oi.toFixed(3),t.oe.toFixed(3),t.sent.toFixed(3),t.fee.toFixed(3),t.oleft.toFixed(3),t.recv.toFixed(2),t.ii.toFixed(2),t.ie.toFixed(2),t.ileft.toFixed(2)].join(',')})).join('\n')}
+async function monthly(){const cur=today().slice(0,7);if(!DB.rows.length||DB.totalsMonth===cur)return;
+  setTimeout(async()=>{try{let sha;try{sha=(await (await gh('contents/totals.csv')).json()).sha}catch(e){}
+    await put('totals.csv',enc(totalsCsv()),'Monthly totals '+cur,sha);await mutate(db=>{db.totalsMonth=cur},'Totals saved for '+cur)}catch(e){}},1500)}
+function askKey(msg){$('#keyMsg').textContent=msg||'The key stays on this device only.';$('#ovK').classList.add('on')}
+$('#keyForm').onsubmit=async e=>{e.preventDefault();const k=$('#keyIn').value.trim();if(!k)return;TOKEN=k;$('#keySave').disabled=true;$('#keyMsg').textContent='Checking…';
+  try{await pull();try{localStorage.setItem('mm_key',k)}catch(x){}$('#ovK').classList.remove('on');$('#keyIn').value='';apply(snap());monthly()}
+  catch(x){TOKEN='';$('#keyMsg').textContent=x.status===401?'GitHub didn’t accept that key. Copy it again.':x.status===404||x.status===403?'That key can’t open my-money-data. Check step 3 and 4.':'Couldn’t reach GitHub. Check your connection.'}
+  $('#keySave').disabled=false};
+async function viewAtt(a){$('#ovV').classList.add('on');const vb=$('#viewBody');vb.textContent='Loading…';
+  try{const path=a.replace(/^gh:/,'');const blob=await (await gh('contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}})).blob();
+    const isPdf=/\.pdf$/i.test(path),url=URL.createObjectURL(isPdf?new Blob([blob],{type:'application/pdf'}):blob);
+    vb.innerHTML=isPdf?'<a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="'+url+'" target="_blank" rel="noopener">Open PDF</a>':'<img alt="Invoice" style="max-width:100%;border-radius:12px" src="'+url+'">'}
+  catch(e){vb.textContent='Couldn’t open the invoice.'}}
+async function load(){if(!TOKEN){S.status='';render();askKey();return}const tm=setTimeout(()=>{S.status='Still loading… check your connection.';render()},10000);
+  try{apply(await run('getAll'))}catch(e){S.status=e.message==='nokey'?'':'Couldn’t load your entries. Check your connection and reopen the app.';render()}clearTimeout(tm)}
+let saving=Promise.resolve();
+const saveCfg=()=>{const c=clone({cats:S.cfg.cats,wallets:S.cfg.wallets,rate:S.cfg.rate});saving=saving.then(()=>run('saveCfg',c)).catch(()=>toast('Settings not saved, try again.'))};
+
+/* form */
+function opts(sel,list,val){sel.innerHTML=list.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');if(list.some(w=>w.id===val))sel.value=val}
+function setForm(){
+  const F=S.f;if(F.side==='in'&&F.kind==='rem')F.kind='exp';
+  for(const x of $$('#fSide button'))x.setAttribute('aria-pressed',x.dataset.s===F.side);
+  for(const x of $$('#fKind button')){x.setAttribute('aria-pressed',x.dataset.k===F.kind);if(x.dataset.k==='rem')x.hidden=F.side==='in'}
+  $('#fCur').textContent=F.side==='in'?'₹':'OMR';$('#fAmt').placeholder=F.side==='in'?'0':'0.000';
+  $('#amtLbl').textContent={exp:'Amount spent',inc:'Amount received',rem:'OMR sent',move:'Amount moved'}[F.kind];
+  $('#wLbl').textContent={exp:'Paid from',inc:'Into wallet',rem:'From wallet',move:'From wallet'}[F.kind];
+  const wv=$('#fW').value||F.wallet,tv=$('#fTo').value||F.to;opts($('#fW'),wallets(F.side),wv);
+  $('#fromBox').hidden=F.kind==='exp';$('#wBox').hidden=F.kind==='exp';$('#attBox').hidden=F.kind!=='exp';
+  $('#toBox').hidden=!(F.kind==='rem'||F.kind==='move');$('#toLbl').textContent=F.kind==='rem'?'Into India wallet':'To wallet';
+  if(F.kind==='rem')opts($('#fTo'),wallets('in'),tv);
+  else if(F.kind==='move'){const ws=wallets(F.side);opts($('#fTo'),ws,tv);if($('#fTo').value===$('#fW').value&&ws.length>1)$('#fTo').value=ws.find(w=>w.id!==$('#fW').value).id}
+  $('#remBox').hidden=F.kind!=='rem';
+  const cb=F.kind==='exp'||F.kind==='inc';$('#catBox').hidden=!cb;
+  if(cb){const list=S.cfg.cats[F.side][F.kind];if(!list.includes(F.cat))F.cat=list[0];
+    $('#fCats').innerHTML=list.map(c=>`<button type="button" class="chip" data-c="${esc(c)}" aria-pressed="${c===F.cat}">${esc(c)}</button>`).join('')+'<button type="button" class="chip" data-newcat>+ New</button>'}
+}
+function openForm(r){
+  S.edit=r||null;S.inrTouched=!!r;
+  S.f=r?{side:r.kind==='rem'?'om':r.side,kind:r.kind,cat:r.cat,wallet:r.wallet,to:r.to}:{side:S.view==='month'?S.side:'om',kind:'exp',cat:null};
+  $('#fW').innerHTML='';$('#fTo').innerHTML='';
+  $('#fTitle').textContent=r?'Edit entry':'Add entry';$('#fDel').hidden=!r;
+  $('#fAmt').value=r?r.amt:'';const tm=today().slice(0,7),vm=S.view==='month'?S.month:tm;
+  $('#fDate').value=r?r.date:(vm===tm?today():vm+'-01');
+  $('#fNote').value=r?.note||'';$('#fRate').value=r?.rate||S.cfg.rate||'';$('#fInr').value=r?.inr||'';$('#fFee').value=r?.fee||'';
+  S.file=null;S.att=r?.att||'';$('#fFile').value='';$('#newCat').hidden=true;showAtt();
+  setForm();$('#ov').classList.add('on');setTimeout(()=>$('#fAmt').focus(),60);
+}
+function showAtt(){const i=$('#attInfo');
+  if(S.file){i.textContent='Ready to upload: '+S.file.name;$('#fFileLbl').textContent='Change file'}
+  else if(S.att){i.innerHTML='<span class="att"><button type="button" class="chip" data-viewatt style="min-height:32px;padding:2px 10px">View invoice</button></span> · <button type="button" class="chip" data-rmatt style="min-height:32px;padding:2px 10px">Remove</button>';$('#fFileLbl').textContent='Replace file'}
+  else{i.textContent='Saved privately in your GitHub data, in the invoices folder.';$('#fFileLbl').textContent='Attach photo or PDF'}}
+async function readFile(f){
+  if(/^image\//.test(f.type)&&!/gif|svg/.test(f.type)){try{const bmp=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    const url=c.toDataURL('image/jpeg',.8);return {name:f.name.replace(/\.[^.]+$/,'')+'.jpg',mime:'image/jpeg',data:url.split(',')[1]}}catch(e){}}
+  if(f.size>15e6)throw new Error('big');return {name:f.name,mime:f.type||'application/octet-stream',data:b64(await f.arrayBuffer())}}
+function calcInr(){if(S.inrTouched)return;const a=num($('#fAmt').value),r=num($('#fRate').value);$('#fInr').value=a&&r?Math.round(a*r*100)/100:''}
+let tT;function toast(msg,undo){$('#tMsg').textContent=msg;const u=$('#tUndo');u.hidden=!undo;u.onclick=()=>{undo();$('#toast').classList.remove('on')};$('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),undo?6000:3000)}
+async function save(e){
+  e.preventDefault();const F=S.f,amt=num($('#fAmt').value),date=$('#fDate').value;
+  if(!amt||!date){toast('Add an amount and a date.');return}
+  const d={id:S.edit?.id||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),kind:F.kind,side:F.side,cur:F.side==='in'?'INR':'OMR',date,month:date.slice(0,7),
+    amt:F.side==='in'?Math.round(amt*100)/100:Math.round(amt*1000)/1000,wallet:$('#fW').value,note:$('#fNote').value.trim(),ts:S.edit?.ts||Date.now()};
+  if(!d.wallet&&F.kind!=='exp'){toast('Add a wallet in Settings first.');return}
+  if(F.kind==='exp'||F.kind==='inc')d.cat=F.cat||'Other';
+  if(F.kind==='exp'){d.wallet=S.edit&&S.edit.kind==='exp'&&S.edit.side===F.side?S.edit.wallet:firstW(F.side);d.att=S.att||''}
+  if(F.kind==='move'){d.to=$('#fTo').value;if(!d.to||d.to===d.wallet){toast('Pick two different wallets.');return}}
+  if(F.kind==='rem'){d.to=$('#fTo').value;d.rate=num($('#fRate').value);d.inr=num($('#fInr').value)||Math.round(amt*d.rate*100)/100;d.fee=num($('#fFee').value);
+    if(!d.inr){toast('Add the bank rate or the rupees received.');return}}
+  $('#fSave').disabled=true;
+  try{if(F.kind==='exp'&&S.file){$('#fSave').textContent='Uploading…';const up=await run('uploadFile',S.file.name,S.file.mime,S.file.data);d.att=up.url}
+    const res=await run('saveEntry',d);$('#ov').classList.remove('on');apply(res);
+    toast(S.view==='month'&&d.month!==S.month?'Saved to '+mLabel(d.month):'Saved');
+    if(d.kind==='rem'&&d.rate&&d.rate!==S.cfg.rate){S.cfg.rate=d.rate;saveCfg()}
+  }catch(err){toast('Not saved, try again.')}
+  $('#fSave').disabled=false;$('#fSave').textContent='Save';
+}
+async function del(){const r=S.edit;if(!r)return;const copy={...r};
+  try{apply(await run('deleteEntry',r.id));$('#ov').classList.remove('on');toast('Entry deleted',async()=>apply(await run('saveEntry',copy)))}catch(err){toast('Couldn’t delete, try again.')}}
+
+/* settings */
+function renderSettings(){
+  $('#sWal').innerHTML=['om','in'].map(s=>`<div class="wg"><b>${s==='om'?'Oman (OMR)':'India (₹)'}</b>${wallets(s).map(w=>`<div class="wrow"><input data-wn="${esc(w.id)}" value="${esc(w.name)}" aria-label="Wallet name"><input data-wo="${esc(w.id)}" type="number" inputmode="decimal" step="any" value="${w.open||''}" placeholder="Start" aria-label="Starting balance of ${esc(w.name)}"><button type="button" class="x" data-wrm="${esc(w.id)}" aria-label="Remove ${esc(w.name)}">×</button></div>`).join('')}<div class="wrow add"><input id="nw-${s}" placeholder="New wallet, e.g. Savings"><button type="button" class="btn" data-wadd="${s}">Add</button></div></div>`).join('');
+  $('#sCats').innerHTML=['om','in'].flatMap(s=>['exp','inc'].map(k=>`<span class="sl">${SN[s]} ${k==='exp'?'expense':'income'} categories</span><div class="chips cats">${S.cfg.cats[s][k].map(c=>`<span class="chip">${esc(c)}<button type="button" class="x" data-crm="${s}|${k}|${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join('')}</div><div class="addc"><input id="nc-${s}-${k}" placeholder="New category"><button type="button" class="btn" data-cadd="${s}|${k}">Add</button></div>`)).join('');
+}
+
+/* events */
+$('#addBtn').onclick=()=>openForm();
+$('#form').onsubmit=save;$('#fDel').onclick=del;
+$('#fSide').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&!(S.edit&&S.edit.kind==='rem')){S.f.side=b.dataset.s;$('#fW').innerHTML='';$('#fTo').innerHTML='';setForm()}};
+$('#fKind').onclick=e=>{const b=e.target.closest('[data-k]');if(b){S.f.kind=b.dataset.k;setForm()}};
+$('#fW').onchange=()=>{if(S.f.kind==='move')setForm()};
+$('#fFile').onchange=async()=>{const f=$('#fFile').files[0];if(!f)return;try{S.file=await readFile(f);showAtt()}catch(e){toast('That file is too big (15 MB max).')}};
+$('#attInfo').onclick=e=>{if(e.target.closest('[data-rmatt]')){S.att='';showAtt()}if(e.target.closest('[data-viewatt]'))viewAtt(S.att)};
+$('#dlTotals').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([totalsCsv()],{type:'text/csv'}));a.download='monthly-totals.csv';document.body.appendChild(a);a.click();a.remove()};
+$('#forget').onclick=()=>{try{localStorage.removeItem('mm_key')}catch(e){}TOKEN='';DB=null;S.rows=[];S.loaded=false;for(const o of $$('.ov'))o.classList.remove('on');render();askKey()};
+$('#fNewCatAdd').onclick=()=>{const F=S.f,i=$('#fNewCat'),v=i.value.trim().replace(/\|/g,'/').slice(0,30);if(!v)return;const l=S.cfg.cats[F.side][F.kind];
+  if(!l.includes(v)){S.cfg.cats[F.side][F.kind]=l.concat(v);saveCfg()}F.cat=v;i.value='';$('#newCat').hidden=true;setForm()};
+$('#fNewCat').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#fNewCatAdd').click()}};
+$('#fCats').onclick=e=>{if(e.target.closest('[data-newcat]')){$('#newCat').hidden=false;$('#fNewCat').focus();return}const b=e.target.closest('[data-c]');if(!b)return;S.f.cat=b.dataset.c;for(const x of $$('#fCats .chip'))x.setAttribute('aria-pressed',x===b)};
+$('#fAmt').oninput=calcInr;$('#fRate').oninput=()=>{S.inrTouched=false;calcInr()};
+$('#fInr').oninput=()=>{S.inrTouched=true;const a=num($('#fAmt').value),i=num($('#fInr').value);if(a&&i)$('#fRate').value=Math.round(i/a*10000)/10000};
+document.addEventListener('click',e=>{
+  const t=e.target,c=q=>t.closest(q);let x;
+  if(x=c('[data-act]')){const a=x.dataset.act;
+    if(a==='settings'){renderSettings();$('#ovS').classList.add('on')}
+    else if(a==='home'){S.view='home';render();scrollTo(0,0)}
+    else{S.month=shiftM(S.month,a==='prev'?-1:1);render()}
+    return}
+  if(x=c('[data-month]')){S.month=x.dataset.month;S.view='month';S.filter='all';render();scrollTo(0,0);return}
+  if(x=c('[data-side]')){S.side=x.dataset.side;S.filter='all';render();return}
+  if(x=c('[data-cs]')){S.chart=x.dataset.cs;render();return}
+  if(x=c('[data-f]')){S.filter=x.dataset.f;render();return}
+  if(x=c('.row')){const r=S.rows.find(y=>y.id===x.dataset.id);if(r)openForm(r);return}
+  if(c('[data-close]')||(t.classList.contains('ov')&&t.id!=='ovK')){for(const o of $$('.ov'))if(o.id!=='ovK')o.classList.remove('on');return}
+  if(!S.loaded)return;
+  if(x=c('[data-wrm]')){const id=x.dataset.wrm,w=S.cfg.wallets.find(v=>v.id===id);if(!w)return;
+    if(S.rows.some(r=>r.wallet===id||r.to===id)){toast('This wallet has entries, so it stays.');return}
+    if(wallets(w.side).length<2){toast('Keep at least one wallet on each side.');return}
+    S.cfg.wallets=S.cfg.wallets.filter(v=>v.id!==id);renderSettings();saveCfg();render();return}
+  if(x=c('[data-wadd]')){const s=x.dataset.wadd,i=$('#nw-'+s),v=i.value.trim().slice(0,30);if(!v)return;
+    S.cfg.wallets=S.cfg.wallets.concat({id:s+'-'+Date.now().toString(36),name:v,side:s,open:0});renderSettings();saveCfg();render();return}
+  if(x=c('[data-crm]')){const [s,k,cat]=x.dataset.crm.split('|');const l=S.cfg.cats[s][k];if(l.length<2)return;S.cfg.cats[s][k]=l.filter(v=>v!==cat);renderSettings();saveCfg();return}
+  if(x=c('[data-cadd]')){const [s,k]=x.dataset.cadd.split('|'),i=$('#nc-'+s+'-'+k),v=i.value.trim().replace(/\|/g,'/').slice(0,30);if(!v||S.cfg.cats[s][k].includes(v))return;S.cfg.cats[s][k]=S.cfg.cats[s][k].concat(v);renderSettings();saveCfg();return}
+});
+document.addEventListener('change',e=>{const t=e.target;if(!S.loaded)return;
+  if(t.dataset.wn){const w=S.cfg.wallets.find(v=>v.id===t.dataset.wn),v=t.value.trim().slice(0,30);if(w&&v){w.name=v;saveCfg();render()}}
+  if(t.dataset.wo){const w=S.cfg.wallets.find(v=>v.id===t.dataset.wo);if(w){w.open=num(t.value);saveCfg();render()}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const o of $$('.ov'))o.classList.remove('on')});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S.view==='home')render()},200)});
+render();load();
+}
+</script>
+</body></html>
