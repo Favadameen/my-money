@@ -1,1 +1,1 @@
-{"name":"My money","short_name":"My money","start_url":"./","scope":"./","display":"standalone","background_color":"#0b1f4b","theme_color":"#0b1f4b","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+{"name":"FVD Expenses","short_name":"FVD Expenses","start_url":"./","scope":"./","display":"standalone","background_color":"#0b1f4b","theme_color":"#0b1f4b","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
