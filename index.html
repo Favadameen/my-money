@@ -285,17 +285,23 @@ const API={
   async deleteEntry(id){await mutate(db=>{db.rows=db.rows.filter(r=>r.id!==id)},'Delete entry');return snap()},
   async saveCfg(c){await mutate(db=>{db.cfg=c},'Update settings');return true},
   async uploadFile(name,mime,data){const path='invoices/'+today()+'-'+Date.now().toString(36)+'-'+String(name).replace(/[^\w.\-]+/g,'_').slice(-60);await put(path,data,'Add invoice');return {id:path,url:'gh:'+path}}};
-const run=(fn,...a)=>{if(!TOKEN){askKey();return Promise.reject(new Error('nokey'))}return API[fn](...a).catch(e=>{if(e.status===401||e.status===403||e.status===404&&fn!=='getAll'){askKey('Your key doesn’t work anymore. Make a new one and paste it here.')}throw e})};
+const run=(fn,...a)=>{if(!TOKEN){askKey();return Promise.reject(new Error('nokey'))}return API[fn](...a).catch(e=>{
+  if(e.status===401){try{localStorage.removeItem('mm_key')}catch(x){}TOKEN='';askKey('GitHub no longer accepts this key (it may have expired). Make a new one and paste it here.')}
+  else if((e.status===403||e.status===404)&&fn!=='getAll'){askKey(NOSAVE)}
+  throw e})};
 function totalsCsv(){const ms=[...new Set(S.rows.map(r=>r.month))].filter(m=>/^\d{4}-\d\d$/.test(m)).sort().reverse();
   return ['Month,Oman income (OMR),Oman spent (OMR),Sent to India (OMR),Transfer fees (OMR),Oman left (OMR),India received from Oman (INR),India other income (INR),India spent (INR),India left (INR)']
     .concat(ms.map(m=>{const t=tot(m);return [m,t.oi.toFixed(3),t.oe.toFixed(3),t.sent.toFixed(3),t.fee.toFixed(3),t.oleft.toFixed(3),t.recv.toFixed(2),t.ii.toFixed(2),t.ie.toFixed(2),t.ileft.toFixed(2)].join(',')})).join('\n')}
 async function monthly(){const cur=today().slice(0,7);if(!DB.rows.length||DB.totalsMonth===cur)return;
   setTimeout(async()=>{try{let sha;try{sha=(await (await gh('contents/totals.csv')).json()).sha}catch(e){}
     await put('totals.csv',enc(totalsCsv()),'Monthly totals '+cur,sha);await mutate(db=>{db.totalsMonth=cur},'Totals saved for '+cur)}catch(e){}},1500)}
+const NOSAVE='This key can open your data but isn’t allowed to save. On GitHub, open Settings → Developer settings → Personal access tokens → Fine-grained tokens → My money → Edit. Set Repository access to my-money-data and Contents to “Read and write”, then Update. Your same key then works: tap Connect again.';
+async function writeTest(){let sha;try{sha=(await (await gh('contents/app-check.txt')).json()).sha}catch(e){if(e.status!==404)throw e}
+  try{await put('app-check.txt',enc('Connected '+new Date().toISOString()+'\n'),'App connected',sha)}catch(e){if(e.status===403||e.status===404){e.nosave=true}throw e}}
 function askKey(msg){$('#keyMsg').textContent=msg||'The key stays on this device only.';$('#ovK').classList.add('on')}
-$('#keyForm').onsubmit=async e=>{e.preventDefault();const k=$('#keyIn').value.trim();if(!k)return;TOKEN=k;$('#keySave').disabled=true;$('#keyMsg').textContent='Checking…';
-  try{await pull();try{localStorage.setItem('mm_key',k)}catch(x){}$('#ovK').classList.remove('on');$('#keyIn').value='';apply(snap());monthly()}
-  catch(x){TOKEN='';$('#keyMsg').textContent=x.status===401?'GitHub didn’t accept that key. Copy it again.':x.status===404||x.status===403?'That key can’t open my-money-data. Check step 3 and 4.':'Couldn’t reach GitHub. Check your connection.'}
+$('#keyForm').onsubmit=async e=>{e.preventDefault();const k=$('#keyIn').value.trim()||TOKEN;if(!k)return;TOKEN=k;$('#keySave').disabled=true;$('#keyMsg').textContent='Checking…';
+  try{await pull();await writeTest();try{localStorage.setItem('mm_key',k)}catch(x){}$('#ovK').classList.remove('on');$('#keyIn').value='';apply(snap());monthly()}
+  catch(x){TOKEN='';$('#keyMsg').textContent=x.status===401?'GitHub didn’t accept that key. It may have a typo or be expired; copy it again.':x.nosave?NOSAVE:x.status===404||x.status===403?'That key can’t open my-money-data. Check step 3 and 4.':'Couldn’t reach GitHub. Check your connection.'}
   $('#keySave').disabled=false};
 async function viewAtt(a){$('#ovV').classList.add('on');const vb=$('#viewBody');vb.textContent='Loading…';
   try{const path=a.replace(/^gh:/,'');const blob=await (await gh('contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}})).blob();
