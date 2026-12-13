@@ -1,3 +1,3 @@
-# My money
+# FVD Expenses
 
-Personal expense tracker (Oman OMR and India INR). The app is index.html, served by GitHub Pages. Data is kept in the private repository my-money-data, never here.
+Personal expense tracker (Oman OMR and India INR). The app is index.html, served by GitHub Pages. All data is saved on the device itself (IndexedDB); use Settings > Backup to keep a copy.

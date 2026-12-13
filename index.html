@@ -102,7 +102,7 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 </style></head><body>
 <header class="band"><div class="wrap" id="band"></div></header>
 <main id="main"></main>
-<p class="foot">Saved in your private GitHub data, so the same entries show on your phone and laptop.</p>
+<p class="foot">Saved on this device only. Use Settings → Backup now and then to keep a copy.</p>
 <button class="fab" id="addBtn">+ Add</button>
 
 <div class="ov" id="ov"><form class="sheet" id="form" autocomplete="off">
@@ -124,7 +124,7 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
   <label for="fDate">Date</label><input id="fDate" type="date" required>
   <div id="attBox"><span class="sl">Invoice or receipt</span>
     <div class="addc"><label class="btn ghost" for="fFile" id="fFileLbl" style="margin:0;display:flex;align-items:center;justify-content:center;color:var(--ink)">Attach photo or PDF</label><input type="file" id="fFile" accept="image/*,application/pdf" hidden></div>
-    <div class="hint" id="attInfo">Saved privately in your GitHub data, in the invoices folder.</div></div>
+    <div class="hint" id="attInfo">Saved on this device with the entry.</div></div>
   <div class="acts"><button type="button" class="btn del" id="fDel" hidden>Delete</button><button class="btn" id="fSave">Save</button></div>
 </form></div>
 
@@ -135,23 +135,10 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
   <div id="sWal"></div>
   <div id="sCats"></div>
   <span class="sl">Your data</span>
-  <div class="acts" style="margin-top:4px"><button type="button" class="btn" id="dlTotals">Download monthly totals</button><a class="btn ghost" id="sheetLink" href="#" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none">Open on GitHub</a></div>
-  <div class="hint">Everything is in data.json in your private my-money-data repository. Monthly totals are also saved there as totals.csv at the start of each month.</div>
-  <button type="button" class="btn ghost" id="forget" style="margin-top:14px;width:100%">Remove the key from this device</button>
+  <div class="acts" style="margin-top:4px"><button type="button" class="btn" id="backup">Backup</button><label class="btn ghost" for="restoreIn" style="margin:0;display:flex;align-items:center;justify-content:center;color:var(--ink);flex:none">Restore</label><input type="file" id="restoreIn" accept=".json,application/json" hidden></div>
+  <div class="hint" id="bkMsg">Backup saves one file with all entries, settings and invoices. Keep it in Files, iCloud Drive or email it to yourself. Restore loads that file back.</div>
+  <div class="acts"><button type="button" class="btn ghost" id="dlTotals" style="flex:1">Download monthly totals</button></div>
 </div></div>
-<div class="ov" id="ovK"><form class="sheet" id="keyForm">
-  <h2>Connect your data</h2>
-  <p style="margin:0 0 8px">This app keeps your money data in your private GitHub repository <b>my-money-data</b>. Each phone or laptop needs a key once.</p>
-  <ol style="padding-left:20px;margin:0;font-size:15px">
-    <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a></li>
-    <li>Name it "My money". Expiration: the longest offered.</li>
-    <li>Repository access: <b>Only select repositories</b> → <b>my-money-data</b>.</li>
-    <li>Permissions → Repository → <b>Contents: Read and write</b>.</li>
-    <li>Click Generate, copy the key, and paste it below.</li></ol>
-  <label for="keyIn">Your key</label><input id="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
-  <div class="hint" id="keyMsg">The key stays on this device only.</div>
-  <div class="acts"><button class="btn" id="keySave">Connect</button></div>
-</form></div>
 <div class="ov" id="ovV"><div class="sheet"><h2>Invoice<button type="button" class="x" data-close aria-label="Close">×</button></h2><div id="viewBody" class="empty">Loading…</div></div></div>
 <div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo" hidden>Undo</button></div>
 
@@ -262,54 +249,34 @@ function row(r,s){
 }
 
 /* server */
-/* GitHub storage: data.json and invoices/ in a private repository */
-const OWNER='Favadameen',REPO='my-money-data',FILE='data.json';
-let TOKEN='';try{TOKEN=localStorage.getItem('mm_key')||''}catch(e){}
-let DB=null,SHA=null;
-async function gh(path,opt={}){const r=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/'+path,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+TOKEN,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.headers||{})}});
-  if(!r.ok){const e=new Error('GitHub '+r.status);e.status=r.status;throw e}return r}
+/* Device storage: everything in IndexedDB on this phone or computer */
+let DB={rows:[],cfg:{}};
+const idb=new Promise((ok,no)=>{const q=indexedDB.open('fvd-expenses',1);q.onupgradeneeded=()=>{q.result.createObjectStore('kv');q.result.createObjectStore('files')};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const tx=async(store,mode,fn)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction(store,mode),r=fn(t.objectStore(store));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})};
+const kvGet=k=>tx('kv','readonly',st=>st.get(k)),kvSet=(k,v)=>tx('kv','readwrite',st=>st.put(v,k));
+const fGet=k=>tx('files','readonly',st=>st.get(k)),fSet=(k,v)=>tx('files','readwrite',st=>st.put(v,k)),fKeys=()=>tx('files','readonly',st=>st.getAllKeys());
+async function pull(){const v=await kvGet('db');DB=v&&typeof v==='object'?v:{rows:[],cfg:{}};if(!Array.isArray(DB.rows))DB.rows=[];if(!DB.cfg)DB.cfg={}}
+const persist=()=>kvSet('db',JSON.parse(JSON.stringify(DB)));
+const snap=()=>({rows:JSON.parse(JSON.stringify(DB.rows)),cfg:JSON.parse(JSON.stringify(DB.cfg)),url:''});
 const b64=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)};
-const enc=s=>b64(new TextEncoder().encode(s).buffer);
-const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)));
-async function pull(){
-  try{const j=await (await gh('contents/'+FILE)).json();SHA=j.sha;
-    const txt=j.content?dec(j.content):await (await gh('contents/'+FILE,{headers:{Accept:'application/vnd.github.raw+json'}})).text();DB=JSON.parse(txt)}
-  catch(e){if(e.status===404){DB={rows:[],cfg:{}};SHA=null}else throw e}
-  if(!Array.isArray(DB.rows))DB.rows=[];if(!DB.cfg||typeof DB.cfg!=='object')DB.cfg={}}
-async function put(path,content,msg,sha){const r=await gh('contents/'+path,{method:'PUT',body:JSON.stringify({message:msg,content,...(sha?{sha}:{})})});return (await r.json()).content.sha}
-async function mutate(fn,msg){for(let i=0;i<3;i++){try{if(!DB||i)await pull();fn(DB);SHA=await put(FILE,enc(JSON.stringify(DB,null,0)),msg,SHA);return}catch(e){if((e.status===409||e.status===422)&&i<2)continue;throw e}}}
-const snap=()=>({rows:JSON.parse(JSON.stringify(DB.rows)),cfg:JSON.parse(JSON.stringify(DB.cfg)),url:'https://github.com/'+OWNER+'/'+REPO});
 const API={
-  async getAll(){await pull();monthly();return snap()},
-  async saveEntry(e){await mutate(db=>{const i=db.rows.findIndex(r=>r.id===e.id);if(i>=0)db.rows[i]=e;else db.rows.push(e)},'Save '+e.kind+' '+e.date);return snap()},
-  async deleteEntry(id){await mutate(db=>{db.rows=db.rows.filter(r=>r.id!==id)},'Delete entry');return snap()},
-  async saveCfg(c){await mutate(db=>{db.cfg=c},'Update settings');return true},
-  async uploadFile(name,mime,data){const path='invoices/'+today()+'-'+Date.now().toString(36)+'-'+String(name).replace(/[^\w.\-]+/g,'_').slice(-60);await put(path,data,'Add invoice');return {id:path,url:'gh:'+path}}};
-const run=(fn,...a)=>{if(!TOKEN){askKey();return Promise.reject(new Error('nokey'))}return API[fn](...a).catch(e=>{
-  if(e.status===401){try{localStorage.removeItem('mm_key')}catch(x){}TOKEN='';askKey('GitHub no longer accepts this key (it may have expired). Make a new one and paste it here.')}
-  else if((e.status===403||e.status===404)&&fn!=='getAll'){askKey(NOSAVE)}
-  throw e})};
+  async getAll(){await pull();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}return snap()},
+  async saveEntry(e){const i=DB.rows.findIndex(r=>r.id===e.id);if(i>=0)DB.rows[i]=e;else DB.rows.push(e);await persist();return snap()},
+  async deleteEntry(id){DB.rows=DB.rows.filter(r=>r.id!==id);await persist();return snap()},
+  async saveCfg(c){DB.cfg=c;await persist();return true},
+  async uploadFile(name,mime,data){const key='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await fSet(key,{name,mime,data});return {id:key,url:'local:'+key}}};
+const run=(fn,...a)=>API[fn](...a);
 function totalsCsv(){const ms=[...new Set(S.rows.map(r=>r.month))].filter(m=>/^\d{4}-\d\d$/.test(m)).sort().reverse();
   return ['Month,Oman income (OMR),Oman spent (OMR),Sent to India (OMR),Transfer fees (OMR),Oman left (OMR),India received from Oman (INR),India other income (INR),India spent (INR),India left (INR)']
     .concat(ms.map(m=>{const t=tot(m);return [m,t.oi.toFixed(3),t.oe.toFixed(3),t.sent.toFixed(3),t.fee.toFixed(3),t.oleft.toFixed(3),t.recv.toFixed(2),t.ii.toFixed(2),t.ie.toFixed(2),t.ileft.toFixed(2)].join(',')})).join('\n')}
-async function monthly(){const cur=today().slice(0,7);if(!DB.rows.length||DB.totalsMonth===cur)return;
-  setTimeout(async()=>{try{let sha;try{sha=(await (await gh('contents/totals.csv')).json()).sha}catch(e){}
-    await put('totals.csv',enc(totalsCsv()),'Monthly totals '+cur,sha);await mutate(db=>{db.totalsMonth=cur},'Totals saved for '+cur)}catch(e){}},1500)}
-const NOSAVE='This key can open your data but isn’t allowed to save. On GitHub, open Settings → Developer settings → Personal access tokens → Fine-grained tokens → My money → Edit. Set Repository access to my-money-data and Contents to “Read and write”, then Update. Your same key then works: tap Connect again.';
-async function writeTest(){let sha;try{sha=(await (await gh('contents/app-check.txt')).json()).sha}catch(e){if(e.status!==404)throw e}
-  try{await put('app-check.txt',enc('Connected '+new Date().toISOString()+'\n'),'App connected',sha)}catch(e){if(e.status===403||e.status===404){e.nosave=true}throw e}}
-function askKey(msg){$('#keyMsg').textContent=msg||'The key stays on this device only.';$('#ovK').classList.add('on')}
-$('#keyForm').onsubmit=async e=>{e.preventDefault();const k=$('#keyIn').value.trim()||TOKEN;if(!k)return;TOKEN=k;$('#keySave').disabled=true;$('#keyMsg').textContent='Checking…';
-  try{await pull();await writeTest();try{localStorage.setItem('mm_key',k)}catch(x){}$('#ovK').classList.remove('on');$('#keyIn').value='';apply(snap());monthly()}
-  catch(x){TOKEN='';$('#keyMsg').textContent=x.status===401?'GitHub didn’t accept that key. It may have a typo or be expired; copy it again.':x.nosave?NOSAVE:x.status===404||x.status===403?'That key can’t open my-money-data. Check step 3 and 4.':'Couldn’t reach GitHub. Check your connection.'}
-  $('#keySave').disabled=false};
+function download(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a)}
 async function viewAtt(a){$('#ovV').classList.add('on');const vb=$('#viewBody');vb.textContent='Loading…';
-  try{const path=a.replace(/^gh:/,'');const blob=await (await gh('contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}})).blob();
-    const isPdf=/\.pdf$/i.test(path),url=URL.createObjectURL(isPdf?new Blob([blob],{type:'application/pdf'}):blob);
+  try{const f=await fGet(String(a).replace(/^local:/,''));if(!f)throw 0;const bin=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0));const isPdf=/pdf/.test(f.mime);
+    const url=URL.createObjectURL(new Blob([bin],{type:f.mime}));
     vb.innerHTML=isPdf?'<a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="'+url+'" target="_blank" rel="noopener">Open PDF</a>':'<img alt="Invoice" style="max-width:100%;border-radius:12px" src="'+url+'">'}
-  catch(e){vb.textContent='Couldn’t open the invoice.'}}
-async function load(){if(!TOKEN){S.status='';render();askKey();return}const tm=setTimeout(()=>{S.status='Still loading… check your connection.';render()},10000);
-  try{apply(await run('getAll'))}catch(e){S.status=e.message==='nokey'?'':'Couldn’t load your entries. Check your connection and reopen the app.';render()}clearTimeout(tm)}
+  catch(e){vb.textContent='This invoice isn’t on this device.'}}
+async function load(){const tm=setTimeout(()=>{S.status='Still loading… check your connection.';render()},10000);
+  try{apply(await run('getAll'))}catch(e){S.status='Couldn’t open the saved data on this device.';render()}clearTimeout(tm)}
 let saving=Promise.resolve();
 const saveCfg=()=>{const c=clone({cats:S.cfg.cats,wallets:S.cfg.wallets,rate:S.cfg.rate});saving=saving.then(()=>run('saveCfg',c)).catch(()=>toast('Settings not saved, try again.'))};
 
@@ -346,7 +313,7 @@ function openForm(r){
 function showAtt(){const i=$('#attInfo');
   if(S.file){i.textContent='Ready to upload: '+S.file.name;$('#fFileLbl').textContent='Change file'}
   else if(S.att){i.innerHTML='<span class="att"><button type="button" class="chip" data-viewatt style="min-height:32px;padding:2px 10px">View invoice</button></span> · <button type="button" class="chip" data-rmatt style="min-height:32px;padding:2px 10px">Remove</button>';$('#fFileLbl').textContent='Replace file'}
-  else{i.textContent='Saved privately in your GitHub data, in the invoices folder.';$('#fFileLbl').textContent='Attach photo or PDF'}}
+  else{i.textContent='Saved on this device with the entry.';$('#fFileLbl').textContent='Attach photo or PDF'}}
 async function readFile(f){
   if(/^image\//.test(f.type)&&!/gif|svg/.test(f.type)){try{const bmp=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
     const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
@@ -390,8 +357,12 @@ $('#fKind').onclick=e=>{const b=e.target.closest('[data-k]');if(b){S.f.kind=b.da
 $('#fW').onchange=()=>{if(S.f.kind==='move')setForm()};
 $('#fFile').onchange=async()=>{const f=$('#fFile').files[0];if(!f)return;try{S.file=await readFile(f);showAtt()}catch(e){toast('That file is too big (15 MB max).')}};
 $('#attInfo').onclick=e=>{if(e.target.closest('[data-rmatt]')){S.att='';showAtt()}if(e.target.closest('[data-viewatt]'))viewAtt(S.att)};
-$('#dlTotals').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([totalsCsv()],{type:'text/csv'}));a.download='monthly-totals.csv';document.body.appendChild(a);a.click();a.remove()};
-$('#forget').onclick=()=>{try{localStorage.removeItem('mm_key')}catch(e){}TOKEN='';DB=null;S.rows=[];S.loaded=false;for(const o of $$('.ov'))o.classList.remove('on');render();askKey()};
+$('#dlTotals').onclick=()=>download('monthly-totals.csv',totalsCsv(),'text/csv');
+$('#backup').onclick=async()=>{try{const keys=await fKeys(),files={};for(const k of keys)files[k]=await fGet(k);
+  download('fvd-expenses-backup-'+today()+'.json',JSON.stringify({app:'fvd-expenses',saved:new Date().toISOString(),db:DB,files}),'application/json');$('#bkMsg').textContent='Backup made. Save the file somewhere safe, like iCloud Drive.'}catch(e){$('#bkMsg').textContent='Backup didn’t work, try again.'}};
+$('#restoreIn').onchange=async()=>{const f=$('#restoreIn').files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j||!j.db||!Array.isArray(j.db.rows))throw 0;
+  for(const [k,v] of Object.entries(j.files||{}))if(v&&v.data)await fSet(k,v);DB={rows:j.db.rows,cfg:j.db.cfg||{}};await persist();apply(snap());$('#bkMsg').textContent='Restored '+DB.rows.length+' entries from your backup.'}
+  catch(e){$('#bkMsg').textContent='That file isn’t an FVD Expenses backup.'}$('#restoreIn').value=''};
 $('#fNewCatAdd').onclick=()=>{const F=S.f,i=$('#fNewCat'),v=i.value.trim().replace(/\|/g,'/').slice(0,30);if(!v)return;const l=S.cfg.cats[F.side][F.kind];
   if(!l.includes(v)){S.cfg.cats[F.side][F.kind]=l.concat(v);saveCfg()}F.cat=v;i.value='';$('#newCat').hidden=true;setForm()};
 $('#fNewCat').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#fNewCatAdd').click()}};
@@ -410,7 +381,7 @@ document.addEventListener('click',e=>{
   if(x=c('[data-cs]')){S.chart=x.dataset.cs;render();return}
   if(x=c('[data-f]')){S.filter=x.dataset.f;render();return}
   if(x=c('.row')){const r=S.rows.find(y=>y.id===x.dataset.id);if(r)openForm(r);return}
-  if(c('[data-close]')||(t.classList.contains('ov')&&t.id!=='ovK')){for(const o of $$('.ov'))if(o.id!=='ovK')o.classList.remove('on');return}
+  if(c('[data-close]')||t.classList.contains('ov')){for(const o of $$('.ov'))o.classList.remove('on');return}
   if(!S.loaded)return;
   if(x=c('[data-wrm]')){const id=x.dataset.wrm,w=S.cfg.wallets.find(v=>v.id===id);if(!w)return;
     if(S.rows.some(r=>r.wallet===id||r.to===id)){toast('This wallet has entries, so it stays.');return}
