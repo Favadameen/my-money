@@ -4,7 +4,7 @@
 <title>My money</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="FVD Expenses"><meta name="theme-color" content="#0b1f4b"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, exact, personal; a money book opened several times a day
    IDEA: a passbook with two pockets, Oman and India, and a page per month
@@ -99,7 +99,23 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 .toast.on{display:flex}.toast button{border:0;background:none;color:var(--acc);font-weight:700;min-height:36px}
 .foot{font-size:13px;color:var(--mute);text-align:center;padding:8px}
 @media(max-width:400px){.duo .big{font-size:22px}.stats .st{padding:8px}}
+
+/* splash: logo reveal on open */
+#splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:linear-gradient(180deg,#190085 0%,#0d0050 55%,#050022 100%);transition:opacity .45s ease,visibility .45s}
+#splash.out{opacity:0;visibility:hidden}
+#splash .lg{text-align:center;font-family:Montserrat,"Red Hat Display",sans-serif}
+#splash .fvd{display:flex;justify-content:center;gap:.02em;font-weight:600;font-size:clamp(72px,24vw,150px);line-height:1;color:#fff;overflow:hidden;padding-bottom:.04em}
+#splash .fvd span{display:block;transform:translateY(105%);animation:up .7s cubic-bezier(.2,.8,.2,1) forwards}
+#splash .fvd span:nth-child(2){animation-delay:.08s}#splash .fvd span:nth-child(3){animation-delay:.16s}
+#splash .ex{margin-top:.35em;font-weight:600;font-size:clamp(20px,6.6vw,42px);color:#8475e6;letter-spacing:.5em;opacity:0;animation:ex .8s .45s cubic-bezier(.2,.8,.2,1) forwards}
+#splash .bar{height:3px;width:0;margin:18px auto 0;border-radius:3px;background:linear-gradient(90deg,transparent,#8475e6,transparent);animation:bar .9s .55s ease forwards}
+@keyframes up{to{transform:none}}
+@keyframes ex{to{opacity:1;letter-spacing:.06em}}
+@keyframes bar{to{width:70%}}
+@media(prefers-reduced-motion:reduce){#splash .fvd span,#splash .ex,#splash .bar{animation:none;transform:none;opacity:1;letter-spacing:.06em;width:70%}}
 </style></head><body>
+<div id="splash" aria-hidden="true"><div class="lg"><div class="fvd"><span>F</span><span>V</span><span>D</span></div><div class="ex">EXPENSES</div><div class="bar"></div></div></div>
+<script>setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.parentNode&&s.parentNode.removeChild(s)},500)},matchMedia('(prefers-reduced-motion: reduce)').matches?500:1500)</script>
 <header class="band"><div class="wrap" id="band"></div></header>
 <main id="main"></main>
 <p class="foot">Saved on this device only. Use Settings → Backup now and then to keep a copy.</p>
