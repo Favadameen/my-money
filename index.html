@@ -153,6 +153,11 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
   <div class="hint">Type what each wallet held before you started tracking. Balances then follow your entries.</div>
   <div id="sWal"></div>
   <div id="sCats"></div>
+  <span class="sl">Google Sheet</span>
+  <div class="hint">Paste your sheet's web app link once. After that, every change is copied to the sheet by itself, so you can open your report from any device.</div>
+  <div class="addc"><input id="gsUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="btn" id="gsSave">Save</button></div>
+  <div class="acts" style="margin-top:8px"><button type="button" class="btn ghost" id="gsNow" style="flex:1">Send to sheet now</button><a class="btn ghost" id="gsOpen" target="_blank" rel="noopener" style="flex:1;display:none;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)">Open sheet</a></div>
+  <div class="hint" id="gsMsg"></div>
   <span class="sl">Your data</span>
   <div class="acts" style="margin-top:4px"><button type="button" class="btn" id="backup">Backup</button><label class="btn ghost" for="restoreIn" style="margin:0;display:flex;align-items:center;justify-content:center;color:var(--ink);flex:none">Restore</label><input type="file" id="restoreIn" accept=".json,application/json" hidden></div>
   <div class="hint" id="bkMsg">Backup saves one file with all entries, settings and invoices. Keep it in Files, iCloud Drive or email it to yourself. Restore loads that file back.</div>
@@ -194,9 +199,9 @@ function setCfg(c){c=c||{};const d=clone(DEF);
   else{if(Array.isArray(c.exp)&&c.exp.length)d.cats.om.exp=c.exp.map(String);if(Array.isArray(c.inc)&&c.inc.length)d.cats.om.inc=c.inc.map(String)}
   if(Array.isArray(c.wallets)&&c.wallets.length)d.wallets=c.wallets.filter(w=>w&&w.id&&(w.side==='om'||w.side==='in')).map(w=>({id:String(w.id),name:String(w.name||'Wallet'),side:w.side,open:num(w.open)}));
   d.books=Array.isArray(c.books)?c.books.filter(b=>b&&b.id&&b.name).map(b=>({id:String(b.id),name:String(b.name),ts:num(b.ts)})):[];
-  d.startOk=Array.isArray(c.startOk)?c.startOk.map(String):[];
+  d.startOk=Array.isArray(c.startOk)?c.startOk.map(String):[];d.gs=typeof c.gs==='string'?c.gs:'';d.gsUrl=typeof c.gsUrl==='string'?c.gsUrl:'';
   d.rate=num(c.rate)||null;S.cfg=d}
-function apply(res){setCfg(res.cfg);S.rows=(res.rows||[]).map(norm);if(res.url){S.url=res.url;$('#sheetLink').href=res.url}S.loaded=true;S.status='';render()}
+function apply(res){setCfg(res.cfg);S.rows=(res.rows||[]).map(norm);if(res.url){S.url=res.url;$('#sheetLink').href=res.url}S.loaded=true;S.status='';render();syncSoon()}
 
 /* sums */
 function tot(m){const t={oi:0,oe:0,sent:0,fee:0,recv:0,ii:0,ie:0,cats:{om:{},in:{}}};
@@ -249,7 +254,7 @@ function periods(){const cur=perOf(today());const ds=S.rows.map(r=>r.date).filte
   const out=[];let p=ds.length?perOf(ds[0]):cur;if(p>cur)p=cur;while(p<=cur){out.push(p);p=shiftM(p,1)}return out.reverse()}
 function renderReport(){const cur=perOf(today()),ps=periods(),endTxt=lastDay(cur)+' '+MS[+cur.slice(5)-1];
   const closed=ps.filter(p=>p!==cur);
-  $('#band').innerHTML=`<div class="top"><button class="ib" data-act="home">‹ Home</button><span class="mt">Report</span><button class="ib" data-act="print" aria-label="Save as PDF">PDF</button></div>
+  $('#band').innerHTML=`<div class="top"><button class="ib" data-act="home">‹ Home</button><span class="mt">Report</span><span style="display:flex;gap:8px"><a class="ib" id="rpSheet" target="_blank" rel="noopener" href="${esc(S.cfg.gsUrl||'#')}" style="text-decoration:none;${S.cfg.gsUrl?'':'display:none'}">Sheet</a><button class="ib" data-act="print" aria-label="Save as PDF">PDF</button></span></div>
     <div class="lbl">Every month, 1st to month end</div><div class="big" style="font-size:20px">${esc(closed.length+' closed · '+perLabel(cur)+' running')}</div>
     <div class="status">Each month closes by itself at the end of its last day. Made ${esc(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}.</div>`;
   const tr=(l,a,b,c)=>`<tr${c?' class="'+c+'"':''}><td>${esc(l)}</td><td>${a}</td><td>${b}</td></tr>`;
@@ -354,7 +359,7 @@ async function viewAtt(a){$('#ovV').classList.add('on');const vb=$('#viewBody');
 async function load(){const tm=setTimeout(()=>{S.status='Still loading… check your connection.';render()},10000);
   try{apply(await run('getAll'))}catch(e){S.status='Couldn’t open the saved data on this device.';render()}clearTimeout(tm)}
 let saving=Promise.resolve();
-const saveCfg=()=>{const c=clone({cats:S.cfg.cats,wallets:S.cfg.wallets,books:S.cfg.books||[],startOk:S.cfg.startOk||[],rate:S.cfg.rate});saving=saving.then(()=>run('saveCfg',c)).catch(()=>toast('Settings not saved, try again.'))};
+const saveCfg=()=>{const c=clone({cats:S.cfg.cats,wallets:S.cfg.wallets,books:S.cfg.books||[],startOk:S.cfg.startOk||[],gs:S.cfg.gs||'',gsUrl:S.cfg.gsUrl||'',rate:S.cfg.rate});saving=saving.then(()=>run('saveCfg',c)).catch(()=>toast('Settings not saved, try again.'));syncSoon()};
 
 /* form */
 function opts(sel,list,val){sel.innerHTML=list.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');if(list.some(w=>w.id===val))sel.value=val}
@@ -425,6 +430,47 @@ function renderSettings(){
   $('#sCats').innerHTML=['om','in'].flatMap(s=>['exp','inc'].map(k=>`<span class="sl">${SN[s]} ${k==='exp'?'expense':'income'} categories</span><div class="chips cats">${S.cfg.cats[s][k].map(c=>`<span class="chip">${esc(c)}<button type="button" class="x" data-crm="${s}|${k}|${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join('')}</div><div class="addc"><input id="nc-${s}-${k}" placeholder="New category"><button type="button" class="btn" data-cadd="${s}|${k}">Add</button></div>`)).join('');
 }
 
+/* Google Sheet copy */
+const KN={exp:'Spent',inc:'Income',rem:'Sent to India',move:'Moved',adj:'Balance correction'};
+function sheetTabs(){const O='#,##0.000',I='#,##0.00',tabs=[];
+  const ps=periods();
+  const sum={name:'Summary',bold:[0],rows:[['Month','Oman income (OMR)','Oman spent (OMR)','Sent to India (OMR)','Fees (OMR)','Left in Oman (OMR)','India received (₹)','India other income (₹)','India spent (₹)','Left in India (₹)','Status']],fmt:[[]]};
+  const cur=perOf(today());
+  for(const p of ps){const t=perTot(p);sum.rows.push([perLabel(p),t.oi,t.oe,t.sent,t.fee,t.oleft,t.recv,t.ii,t.ie,t.ileft,p===cur?'Running':'Closed']);sum.fmt.push(['',O,O,O,O,O,I,I,I,I,''])}
+  sum.rows.push([],['Updated '+new Date().toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})+' from FVD Expenses']);tabs.push(sum);
+  const block=(name,label,status,t)=>{const T={name,bold:[0],rows:[[label,status]],fmt:[[]]};const add=(r,f,b)=>{if(b)T.bold.push(T.rows.length);T.rows.push(r);T.fmt.push(['',f])};
+    add([]);add(['OMAN (OMR)',''],'',1);add(['Income',t.oi],O);
+    for(const [c,v] of Object.entries(t.cats.om).sort((a,b)=>b[1]-a[1]))add(['   '+c,v],O);
+    add(['Total spent',t.oe],O,1);add(['Sent to India',t.sent],O);add(['Transfer fees',t.fee],O);add(['Left in Oman',t.oleft],O,1);
+    add([]);add(['INDIA (₹)',''],'',1);add(['Received from Oman',t.recv],I);add(['Other income',t.ii],I);
+    for(const [c,v] of Object.entries(t.cats.in).sort((a,b)=>b[1]-a[1]))add(['   '+c,v],I);
+    add(['Total spent',t.ie],I,1);add(['Left in India',t.ileft],I,1);return T};
+  for(const p of ps)tabs.push(block(MS[+p.slice(5)-1]+' '+p.slice(0,4),perLabel(p),p===cur?'Running, closes '+lastDay(p)+' '+MS[+p.slice(5)-1]+' end of day':'Closed',perTot(p)));
+  for(const b of S.cfg.books||[])if(S.rows.some(r=>r.month===b.id))tabs.push(block(('Trip: '+b.name.replace(/[\[\]*?:\/\\]/g,' ')).slice(0,90),b.name,'Trip',tot(b.id)));
+  const E={name:'Entries',bold:[0],rows:[['Date','Month or trip','Side','Type','Category','Description','Amount','Currency','Wallet','To wallet','Bank rate','Rupees received','Fee (OMR)']],fmt:[[]]};
+  for(const r of S.rows.slice().sort((a,b)=>a.date===b.date?b.ts-a.ts:(a.date<b.date?1:-1))){
+    E.rows.push([r.date,isBook(r.month)?mLabel(r.month):mLabel(r.date.slice(0,7)),SN[r.side],KN[r.kind]||r.kind,r.cat||'',r.note||'',r.amt,r.cur,wName(r.wallet),r.to?wName(r.to):'',r.rate||'',r.inr||'',r.fee||'']);
+    E.fmt.push(['@','','','','','',r.side==='in'?I:O,'','','','',I,O])}
+  tabs.push(E);return tabs}
+let syncT,syncing=false,syncAgain=false;
+function syncSoon(){if(!S.cfg.gs||!S.loaded)return;clearTimeout(syncT);syncT=setTimeout(syncNow,2500)}
+async function syncNow(manual){const u=S.cfg.gs;if(!u){if(manual)gsMsg('Paste the web app link first.');return}
+  if(syncing){syncAgain=true;return}syncing=true;gsMsg('Sending to your sheet…');
+  try{await fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({app:'fvd-expenses',tabs:sheetTabs()})});
+    const st=await gsCheck();if(st&&st.ok){gsMsg('Sheet updated '+(st.last?new Date(st.last).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'just now')+'.');if(manual)toast('Sent to your Google Sheet')}
+    else gsMsg('Sent. Couldn’t confirm with the sheet; check the link.')}
+  catch(e){gsMsg('Couldn’t reach the sheet. It will try again after your next change.');if(manual)toast('Couldn’t reach the sheet')}
+  syncing=false;if(syncAgain){syncAgain=false;syncSoon()}}
+function gsCheck(){return new Promise(res=>{const cb='gs'+Date.now();const sc=document.createElement('script');const done=v=>{delete window[cb];sc.remove();res(v)};
+  window[cb]=v=>{if(v&&v.url&&v.url!==S.cfg.gsUrl){S.cfg.gsUrl=v.url;saveCfg()}showGs();done(v)};sc.onerror=()=>done(null);setTimeout(()=>window[cb]&&done(null),15000);
+  sc.src=S.cfg.gs+(S.cfg.gs.includes('?')?'&':'?')+'cb='+cb;document.head.appendChild(sc)})}
+function gsMsg(t){const m=$('#gsMsg');if(m)m.textContent=t}
+function showGs(){$('#gsUrl').value=S.cfg.gs||'';const o=$('#gsOpen');if(S.cfg.gsUrl){o.href=S.cfg.gsUrl;o.style.display='flex'}else o.style.display='none';
+  const rl=$('#rpSheet');if(rl){rl.href=S.cfg.gsUrl||'#';rl.style.display=S.cfg.gsUrl?'':'none'}}
+$('#gsSave').onclick=()=>{const v=$('#gsUrl').value.trim();if(v&&!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(v)){gsMsg('That doesn’t look like a web app link. It starts with https://script.google.com/');return}
+  S.cfg.gs=v;if(!v)S.cfg.gsUrl='';saveCfg();showGs();if(v)syncNow(true);else gsMsg('Sheet link removed.')};
+$('#gsNow').onclick=()=>syncNow(true);
+
 /* months & trips */
 function addBook(){const v=$('#nbName').value.trim().slice(0,40);if(!v){$('#nbName').focus();return}
   const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:v,ts:Date.now()};
@@ -459,7 +505,7 @@ $('#fInr').oninput=()=>{S.inrTouched=true;const a=num($('#fAmt').value),i=num($(
 document.addEventListener('click',e=>{
   const t=e.target,c=q=>t.closest(q);let x;
   if(x=c('[data-act]')){const a=x.dataset.act;
-    if(a==='settings'){renderSettings();$('#ovS').classList.add('on')}
+    if(a==='settings'){renderSettings();showGs();if(!$('#gsMsg').textContent)gsMsg(S.cfg.gs?'Connected. Changes are sent by themselves.':'Not connected yet.');$('#ovS').classList.add('on')}
     else if(a==='home'){S.view='home';render();scrollTo(0,0)}
     else if(a==='bopt')bookOpts();
     else if(a==='report'){S.view='report';render();scrollTo(0,0)}
