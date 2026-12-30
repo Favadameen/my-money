@@ -167,6 +167,7 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 <div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo" hidden>Undo</button></div>
 
 <script>
+const APP_V='999';
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -198,7 +199,7 @@ function setCfg(c){c=c||{};const d=clone(DEF);
   if(c.cats&&c.cats.om&&c.cats.in){for(const s of ['om','in'])for(const k of ['exp','inc'])if(Array.isArray(c.cats[s][k])&&c.cats[s][k].length)d.cats[s][k]=c.cats[s][k].map(String)}
   else{if(Array.isArray(c.exp)&&c.exp.length)d.cats.om.exp=c.exp.map(String);if(Array.isArray(c.inc)&&c.inc.length)d.cats.om.inc=c.inc.map(String)}
   if(Array.isArray(c.wallets)&&c.wallets.length)d.wallets=c.wallets.filter(w=>w&&w.id&&(w.side==='om'||w.side==='in')).map(w=>({id:String(w.id),name:String(w.name||'Wallet'),side:w.side,open:num(w.open)}));
-  d.books=Array.isArray(c.books)?c.books.filter(b=>b&&b.id&&b.name).map(b=>({id:String(b.id),name:String(b.name),ts:num(b.ts)})):[];
+  d.books=Array.isArray(c.books)?c.books.filter(b=>b&&b.id&&b.name).map(b=>({id:String(b.id),name:String(b.name),ts:num(b.ts),start:/^\d{4}-\d\d-\d\d$/.test(b.start)?b.start:''})):[];
   d.startOk=Array.isArray(c.startOk)?c.startOk.map(String):[];d.gs=typeof c.gs==='string'?c.gs:'';d.gsUrl=typeof c.gsUrl==='string'?c.gsUrl:'';
   d.rate=num(c.rate)||null;S.cfg=d}
 function apply(res){setCfg(res.cfg);S.rows=(res.rows||[]).map(norm);if(res.url){S.url=res.url;$('#sheetLink').href=res.url}S.loaded=true;S.status='';render();syncSoon()}
@@ -219,20 +220,24 @@ function balBefore(date,skip){const b={};for(const w of S.cfg.wallets)b[w.id]=w.
     else if(r.kind==='rem'){add(r.wallet,-(r.amt+r.fee));add(r.to,r.inr)}else if(r.kind==='move'){add(r.wallet,-r.amt);add(r.to,r.amt)}else if(r.kind==='adj')add(r.wallet,r.amt)}
   return b}
 const adjId=(m,w)=>'adj-'+m+'-'+w;
-function startBal(m,w){const a=S.rows.find(r=>r.id===adjId(m,w));return balBefore(m+'-01')[w]+(a?a.amt:0)}
+function pStart(m){if(!isBook(m))return m+'-01';const b=(S.cfg.books||[]).find(x=>x.id===m)||{};if(b.start)return b.start;
+  const ds=S.rows.filter(r=>r.month===m&&r.kind!=='adj').map(r=>r.date).sort();const c=b.ts?new Date(b.ts):new Date();const cd=c.getFullYear()+'-'+pad(c.getMonth()+1)+'-'+pad(c.getDate());
+  return ds.length&&ds[0]<cd?ds[0]:cd}
+const pStartTxt=m=>{const d=pStart(m);return +d.slice(8)+' '+MS[+d.slice(5,7)-1]+' '+d.slice(0,4)};
+function startBal(m,w){const a=S.rows.find(r=>r.id===adjId(m,w));return balBefore(pStart(m),a&&a.id)[w]+(a?a.amt:0)}
 const sideStart=(m,s)=>wallets(s).reduce((a,w)=>a+startBal(m,w.id),0);
 const sideEnd=(m,s)=>{const b=balBefore(shiftM(m,1)+'-01');return wallets(s).reduce((a,w)=>a+b[w.id],0)};
-function startCard(m,s){if(isBook(m))return '';const ok=(S.cfg.startOk||[]).includes(m);
+function startCard(m,s){const ok=(S.cfg.startOk||[]).includes(m);
   return `<section class="card" id="startCard"><h2>Starting balance <small>${esc(signed(s,sideStart(m,s)))}</small></h2>${wallets(s).map(w=>{const a=S.rows.find(r=>r.id===adjId(m,w.id));
     return `<button class="wl" data-startw="${esc(w.id)}" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;font:inherit;color:inherit"><span>${esc(w.name)}${a?' <small style="color:var(--mute)">(corrected)</small>':''}</span><b>${esc(signed(s,startBal(m,w.id)))} ✎</b></button>`}).join('')}
     ${ok?'':'<div class="acts" style="margin-top:10px"><button type="button" class="btn" data-startok style="flex:1">Balances are right</button></div>'}
-    <div class="hint" style="margin-top:8px">What each wallet held on the 1st, carried over from last month. Tap a wallet to type the real amount. It isn’t counted as income or spending, and later months follow it.</div></section>`}
-async function setStart(m,wid){const w=S.cfg.wallets.find(x=>x.id===wid);if(!w)return;const s=w.side,cur=startBal(m,wid);
-  const v=prompt(w.name+' on 1 '+MS[+m.slice(5)-1]+' '+m.slice(0,4)+' ('+(s==='in'?'₹':'OMR')+'):',String(Math.round(cur*1000)/1000));if(v===null)return;
+    <div class="hint" style="margin-top:8px">What each wallet held on ${esc(pStartTxt(m))}${isBook(m)?'':', carried over from last month'}. Tap a wallet to type the real amount. It isn’t counted as income or spending, and later months follow it.</div></section>`}
+async function setStart(m,wid){const w=S.cfg.wallets.find(x=>x.id===wid);if(!w)return;if(isBook(m)){const b=(S.cfg.books||[]).find(x=>x.id===m);if(b&&!b.start){b.start=pStart(m);saveCfg()}}const s=w.side,cur=startBal(m,wid);
+  const v=prompt(w.name+' on '+pStartTxt(m)+' ('+(s==='in'?'₹':'OMR')+'):',String(Math.round(cur*1000)/1000));if(v===null)return;
   const n=num(v);if(!isFinite(n)||v.trim()===''){toast('Type a number.');return}
-  const diff=s==='in'?Math.round((n-balBefore(m+'-01')[wid])*100)/100:Math.round((n-balBefore(m+'-01')[wid])*1000)/1000;
+  const diff=s==='in'?Math.round((n-balBefore(pStart(m),adjId(m,wid))[wid])*100)/100:Math.round((n-balBefore(pStart(m),adjId(m,wid))[wid])*1000)/1000;
   try{if(Math.abs(diff)<0.0005){if(S.rows.some(r=>r.id===adjId(m,wid)))apply(await run('deleteEntry',adjId(m,wid)))}
-    else apply(await run('saveEntry',{id:adjId(m,wid),kind:'adj',side:s,cur:s==='in'?'INR':'OMR',date:m+'-01',month:m,amt:diff,wallet:wid,note:'Start of month balance corrected',ts:Date.now()}));
+    else apply(await run('saveEntry',{id:adjId(m,wid),kind:'adj',side:s,cur:s==='in'?'INR':'OMR',date:pStart(m),month:m,amt:diff,wallet:wid,note:'Start of month balance corrected',ts:Date.now()}));
     markStart(m);toast(w.name+' set to '+money(s,n))}catch(e){toast('Not saved, try again.')}}
 function markStart(m){const l=S.cfg.startOk||[];if(!l.includes(m)){S.cfg.startOk=l.concat(m);saveCfg()}render()}
 function months(){const set=new Set(S.rows.map(r=>r.month).filter(m=>/^\d{4}-\d\d$/.test(m)));set.add(today().slice(0,7));return [...set].sort().reverse()}
@@ -299,11 +304,10 @@ function renderMonth(){
   const m=S.month,s=S.side,t=tot(m),b=balances();
   const bal=wallets(s).reduce((a,w)=>a+b[w.id],0);
   const cal=!isBook(m),inc=s==='om'?t.oi:t.recv+t.ii,out=s==='om'?t.oe+t.sent+t.fee:t.ie;
-  const stats=cal?[['Starting balance ✎',sideStart(m,s),'startbal'],[s==='om'?'Income':'Received',inc],[s==='om'?'Spent & sent':'Spent',out]]
-    :(s==='om'?[['Income',t.oi],['Spent',t.oe],['Balance left',bal]]:[['Received',t.recv+t.ii],['Spent',t.ie],['Balance left',bal]]);
+  const stats=[['Starting balance ✎',sideStart(m,s),'startbal'],[s==='om'?'Income':'Received',inc],[s==='om'?'Spent & sent':'Spent',out]];
   $('#band').innerHTML=`<div class="top"><button class="ib" data-act="home">‹ Months</button><span class="mt">${esc(mLabel(m))}</span>${isBook(m)?'<button class="ib" data-act="bopt" aria-label="Rename or remove">⋯</button>':'<button class="ib" data-act="prev" aria-label="Previous month">‹</button><button class="ib" data-act="next" aria-label="Next month">›</button>'}</div>
     <div class="tabs"><button data-side="om" aria-pressed="${s==='om'}">Oman · OMR</button><button data-side="in" aria-pressed="${s==='in'}">India · ₹</button></div>
-    <div class="lbl">${cal?'Balance left in '+SN[s]+' at month end':'Left here in '+SN[s]}</div><div class="big">${bigM(s,cal?sideEnd(m,s):(s==='om'?t.oleft:t.ileft))}</div>
+    <div class="lbl">${cal?'Balance left in '+SN[s]+' at month end':'Balance left in '+SN[s]}</div><div class="big">${bigM(s,cal?sideEnd(m,s):sideStart(m,s)+inc-out)}</div>
     <div class="stats">${stats.map(([l,v,a])=>`<div class="st"${a?` data-${a} role="button" tabindex="0" style="cursor:pointer;text-decoration:underline dotted"`:''}><span>${l}</span><b>${esc((v<0?'−':'')+plain(s,Math.abs(v)))}</b></div>`).join('')}</div>
     <div class="status">${esc(S.status)}</div>`;
   const cats=Object.entries(t.cats[s]).sort((a,b)=>b[1]-a[1]),spent=s==='om'?t.oe:t.ie,mx=cats.length?cats[0][1]:1;
@@ -475,6 +479,14 @@ $('#gsSave').onclick=()=>{const v=$('#gsUrl').value.trim();if(v&&!/^https:\/\/sc
   S.cfg.gs=v;if(!v)S.cfg.gsUrl='';saveCfg();showGs();if(v)syncNow(true);else gsMsg('Sheet link removed.')};
 $('#gsNow').onclick=()=>syncNow(true);
 
+/* updates: reload when a newer version is published */
+let lastCk=0;async function checkUpdate(){if(Date.now()-lastCk<60000)return;lastCk=Date.now();
+  try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const mm=t.match(/const APP_V='(\w+)'/);
+    if(mm&&mm[1]!==APP_V&&!$('.ov.on')){sessionStorage.setItem('fvdUpd','1');location.reload()}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
+setTimeout(checkUpdate,3000);
+if(sessionStorage.getItem('fvdUpd')){sessionStorage.removeItem('fvdUpd');setTimeout(()=>toast('App updated'),1800)}
+
 /* months & trips */
 function addBook(){const v=$('#nbName').value.trim().slice(0,40);if(!v){$('#nbName').focus();return}
   const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:v,ts:Date.now()};
@@ -520,7 +532,7 @@ document.addEventListener('click',e=>{
   if(c('[data-nbadd]')){addBook();return}
   if(x=c('[data-startw]')){setStart(S.month,x.dataset.startw);return}
   if(c('[data-startbal]')){const sc=$('#startCard');if(sc){sc.scrollIntoView({behavior:'smooth',block:'start'});sc.animate&&sc.animate([{boxShadow:'0 0 0 3px #e0156b'},{boxShadow:'0 0 0 0 transparent'}],{duration:1200})}return}
-  if(c('[data-startok]')){markStart(S.month);toast('Start of month checked');return}
+  if(c('[data-startok]')){if(isBook(S.month)){const b=(S.cfg.books||[]).find(x=>x.id===S.month);if(b&&!b.start){b.start=pStart(b.id)}}markStart(S.month);toast('Start of month checked');return}
   if(x=c('[data-month]')){S.month=x.dataset.month;S.view='month';S.filter='all';render();scrollTo(0,0);return}
   if(x=c('[data-side]')){S.side=x.dataset.side;S.filter='all';render();return}
   if(x=c('[data-cs]')){S.chart=x.dataset.cs;render();return}
