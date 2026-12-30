@@ -98,6 +98,9 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--card);border-radius:12px;padding:10px 14px;display:none;gap:12px;align-items:center;z-index:20;font-size:15px;max-width:92vw}
 .toast.on{display:flex}.toast button{border:0;background:none;color:var(--acc);font-weight:700;min-height:36px}
 .foot{font-size:13px;color:var(--mute);text-align:center;padding:8px}
+.rp td,.rp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;font-size:14px}.rp th{font-size:12px;color:var(--mute);font-weight:600}.rp td:first-child,.rp th:first-child{text-align:left}.rp{width:100%;border-collapse:collapse}
+.rp tr.tot td{font-weight:700}.rp .sub td{color:var(--mute);font-size:13px}.pill{font:600 12px "Red Hat Text",sans-serif;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--mute)}.pill.run{background:#fde7ef;color:#c2185b}
+@media print{.band .ib,.fab,#toast,#splash,.noprint{display:none!important}.band{background:#fff!important;color:#000!important}.card{break-inside:avoid;box-shadow:none;border:1px solid #ddd}body{background:#fff}}
 @media(max-width:400px){.duo .big{font-size:22px}.stats .st{padding:8px}}
 
 /* splash: logo reveal on open */
@@ -210,11 +213,41 @@ function shiftM(m,n){const [y,mo]=m.split('-').map(Number);const d=new Date(y,mo
 const short=n=>n>=100000?Math.round(n/1000)+'k':n>=1000?(n/1000).toFixed(1).replace('.0','')+'k':String(Math.round(n));
 
 /* views */
-function render(){if(S.view==='home')renderHome();else renderMonth()}
+function render(){if(S.view==='home')renderHome();else if(S.view==='report')renderReport();else renderMonth()}
+/* salary-period report: each period runs 28th to 27th and closes at the end of the 27th */
+const MS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function perOf(d){let [y,m,day]=d.split('-').map(Number);if(day<28){m--;if(!m){m=12;y--}}return y+'-'+pad(m)}
+function perLabel(p,yr){const [y,m]=p.split('-').map(Number),e=new Date(y,m,27);return '28 '+MS[m-1]+(yr&&e.getFullYear()!==y?' '+y:'')+' – 27 '+MS[e.getMonth()]+' '+e.getFullYear()}
+function perTot(p){const t={oi:0,oe:0,sent:0,fee:0,recv:0,ii:0,ie:0,n:0,cats:{om:{},in:{}}};
+  for(const r of S.rows){if(!/^\d{4}-\d\d-\d\d$/.test(r.date)||perOf(r.date)!==p)continue;t.n++;
+    if(r.kind==='rem'){t.sent+=r.amt;t.fee+=r.fee;t.recv+=r.inr}
+    else if(r.kind==='inc'){if(r.side==='in')t.ii+=r.amt;else t.oi+=r.amt}
+    else if(r.kind==='exp'){if(r.side==='in')t.ie+=r.amt;else t.oe+=r.amt;const c=t.cats[r.side],k=r.cat||'Other';c[k]=(c[k]||0)+r.amt}}
+  t.oleft=t.oi-t.oe-t.sent-t.fee;t.ileft=t.recv+t.ii-t.ie;return t}
+function periods(){const cur=perOf(today());const ds=S.rows.map(r=>r.date).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort();
+  const out=[];let p=ds.length?perOf(ds[0]):cur;if(p>cur)p=cur;while(p<=cur){out.push(p);p=shiftM(p,1)}return out.reverse()}
+function renderReport(){const cur=perOf(today()),ps=periods(),[cy,cm]=cur.split('-').map(Number),ce=new Date(cy,cm,27);
+  const closed=ps.filter(p=>p!==cur);
+  $('#band').innerHTML=`<div class="top"><button class="ib" data-act="home">‹ Home</button><span class="mt">Report</span><button class="ib" data-act="print" aria-label="Save as PDF">PDF</button></div>
+    <div class="lbl">Salary periods, 28th to 27th</div><div class="big" style="font-size:20px">${esc(closed.length+' closed · '+perLabel(cur)+' running')}</div>
+    <div class="status">Each period closes by itself at the end of the 27th. Made ${esc(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}.</div>`;
+  const tr=(l,a,b,c)=>`<tr${c?' class="'+c+'"':''}><td>${esc(l)}</td><td>${a}</td><td>${b}</td></tr>`;
+  const sum=`<section class="card"><h2>All periods</h2><table class="rp"><tr><th>Period</th><th>Oman spent</th><th>India spent</th><th>Left in Oman</th></tr>${ps.map(p=>{const t=perTot(p);return `<tr><td>${esc(perLabel(p,1))}${p===cur?' <span class="pill run">running</span>':''}</td><td>${esc(plain('om',t.oe))}</td><td>${esc(plain('in',t.ie))}</td><td class="${t.oleft<0?'neg':''}">${esc(signed('om',t.oleft))}</td></tr>`}).join('')}</table></section>`;
+  const cards=ps.map(p=>{const t=perTot(p),run=p===cur;
+    const cat=s=>Object.entries(t.cats[s]).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr class="sub"><td>&nbsp;&nbsp;${esc(c)}</td><td colspan="2">${esc(plain(s,v))}</td></tr>`).join('');
+    return `<section class="card"><h2>${esc(perLabel(p,1))} <span class="pill${run?' run':''}">${run?'Running, closes 27 '+MS[ce.getMonth()]+' end of day':'Closed'}</span></h2>
+    ${t.n?`<table class="rp"><tr><th>Oman (OMR)</th><th colspan="2"></th></tr>
+      ${tr('Income','',esc(plain('om',t.oi)))}${tr('Spent','',esc(plain('om',t.oe)))}${cat('om')}
+      ${tr('Sent to India','',esc(plain('om',t.sent))+(t.fee?' + fee '+esc(plain('om',t.fee)):''))}
+      ${tr('Left in Oman','',esc(signed('om',t.oleft)),'tot')}
+      <tr><th>India (₹)</th><th colspan="2"></th></tr>
+      ${tr('Received from Oman','',esc(plain('in',t.recv)))}${t.ii?tr('Other income','',esc(plain('in',t.ii))):''}${tr('Spent','',esc(plain('in',t.ie)))}${cat('in')}
+      ${tr('Left in India','',esc(signed('in',t.ileft)),'tot')}</table>`:'<div class="empty">No entries in this period.</div>'}</section>`}).join('');
+  $('#main').innerHTML=`<div class="side">${sum}</div><div>${cards}</div>`}
 function walletList(s,b){const ws=wallets(s);return ws.length?ws.map(w=>`<div class="wl"><span>${esc(w.name)}</span><b class="${b[w.id]<0?'neg':''}">${esc(signed(s,b[w.id]))}</b></div>`).join(''):'<div class="empty">No wallets. Add one in Settings.</div>'}
 function renderHome(){
   const b=balances(),sum=s=>wallets(s).reduce((a,w)=>a+b[w.id],0);
-  $('#band').innerHTML=`<div class="top"><h1>My money</h1><button class="ib" data-act="settings" aria-label="Settings">⚙</button></div>
+  $('#band').innerHTML=`<div class="top"><h1>My money</h1><span style="display:flex;gap:8px"><button class="ib" data-act="report">Report</button><button class="ib" data-act="settings" aria-label="Settings">⚙</button></span></div>
     <div class="duo"><div><div class="lbl">Oman balance</div><div class="big">${bigM('om',sum('om'))}</div></div><div><div class="lbl">India balance</div><div class="big">${bigM('in',sum('in'))}</div></div></div>
     <div class="status">${esc(S.status)}</div>`;
   const narrow=matchMedia('(max-width:520px)').matches,N=narrow?6:12,cur=today().slice(0,7);
@@ -407,6 +440,8 @@ document.addEventListener('click',e=>{
     if(a==='settings'){renderSettings();$('#ovS').classList.add('on')}
     else if(a==='home'){S.view='home';render();scrollTo(0,0)}
     else if(a==='bopt')bookOpts();
+    else if(a==='report'){S.view='report';render();scrollTo(0,0)}
+    else if(a==='print')print();
     else{S.month=shiftM(S.month,a==='prev'?-1:1);render()}
     return}
   if(c('[data-newbook]')){const nb=$('#newBook');nb.hidden=!nb.hidden;if(!nb.hidden)$('#nbName').focus();return}
