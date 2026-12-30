@@ -194,6 +194,7 @@ function setCfg(c){c=c||{};const d=clone(DEF);
   else{if(Array.isArray(c.exp)&&c.exp.length)d.cats.om.exp=c.exp.map(String);if(Array.isArray(c.inc)&&c.inc.length)d.cats.om.inc=c.inc.map(String)}
   if(Array.isArray(c.wallets)&&c.wallets.length)d.wallets=c.wallets.filter(w=>w&&w.id&&(w.side==='om'||w.side==='in')).map(w=>({id:String(w.id),name:String(w.name||'Wallet'),side:w.side,open:num(w.open)}));
   d.books=Array.isArray(c.books)?c.books.filter(b=>b&&b.id&&b.name).map(b=>({id:String(b.id),name:String(b.name),ts:num(b.ts)})):[];
+  d.startOk=Array.isArray(c.startOk)?c.startOk.map(String):[];
   d.rate=num(c.rate)||null;S.cfg=d}
 function apply(res){setCfg(res.cfg);S.rows=(res.rows||[]).map(norm);if(res.url){S.url=res.url;$('#sheetLink').href=res.url}S.loaded=true;S.status='';render()}
 
@@ -206,8 +207,27 @@ function tot(m){const t={oi:0,oe:0,sent:0,fee:0,recv:0,ii:0,ie:0,cats:{om:{},in:
   t.oleft=t.oi-t.oe-t.sent-t.fee;t.ileft=t.recv+t.ii-t.ie;return t}
 function balances(){const b={};for(const w of S.cfg.wallets)b[w.id]=w.open;const add=(id,v)=>{if(id in b)b[id]+=v};
   for(const r of S.rows){if(r.kind==='exp')add(r.wallet,-r.amt);else if(r.kind==='inc')add(r.wallet,r.amt);
-    else if(r.kind==='rem'){add(r.wallet,-(r.amt+r.fee));add(r.to,r.inr)}else if(r.kind==='move'){add(r.wallet,-r.amt);add(r.to,r.amt)}}
+    else if(r.kind==='rem'){add(r.wallet,-(r.amt+r.fee));add(r.to,r.inr)}else if(r.kind==='move'){add(r.wallet,-r.amt);add(r.to,r.amt)}else if(r.kind==='adj')add(r.wallet,r.amt)}
   return b}
+function balBefore(date,skip){const b={};for(const w of S.cfg.wallets)b[w.id]=w.open;const add=(id,v)=>{if(id in b)b[id]+=v};
+  for(const r of S.rows){if(!(r.date<date)||r.id===skip)continue;if(r.kind==='exp')add(r.wallet,-r.amt);else if(r.kind==='inc')add(r.wallet,r.amt);
+    else if(r.kind==='rem'){add(r.wallet,-(r.amt+r.fee));add(r.to,r.inr)}else if(r.kind==='move'){add(r.wallet,-r.amt);add(r.to,r.amt)}else if(r.kind==='adj')add(r.wallet,r.amt)}
+  return b}
+const adjId=(m,w)=>'adj-'+m+'-'+w;
+function startBal(m,w){const a=S.rows.find(r=>r.id===adjId(m,w));return balBefore(m+'-01')[w]+(a?a.amt:0)}
+function startCard(m,s){if(isBook(m))return '';const ok=(S.cfg.startOk||[]).includes(m);
+  return `<section class="card"><h2>Start of month <small>${ok?'checked':'tap a wallet to correct it'}</small></h2>${wallets(s).map(w=>{const a=S.rows.find(r=>r.id===adjId(m,w.id));
+    return `<button class="wl" data-startw="${esc(w.id)}" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;font:inherit;color:inherit"><span>${esc(w.name)}${a?' <small style="color:var(--mute)">(corrected)</small>':''}</span><b>${esc(signed(s,startBal(m,w.id)))} ✎</b></button>`}).join('')}
+    ${ok?'':'<div class="acts" style="margin-top:10px"><button type="button" class="btn" data-startok style="flex:1">Balances are right</button></div>'}
+    <div class="hint" style="margin-top:8px">Carried over from last month. If the cash you actually have is different, tap the wallet and type it in. This only fixes the balance, it isn’t counted as income or spending.</div></section>`}
+async function setStart(m,wid){const w=S.cfg.wallets.find(x=>x.id===wid);if(!w)return;const s=w.side,cur=startBal(m,wid);
+  const v=prompt(w.name+' on 1 '+MS[+m.slice(5)-1]+' '+m.slice(0,4)+' ('+(s==='in'?'₹':'OMR')+'):',String(Math.round(cur*1000)/1000));if(v===null)return;
+  const n=num(v);if(!isFinite(n)||v.trim()===''){toast('Type a number.');return}
+  const diff=s==='in'?Math.round((n-balBefore(m+'-01')[wid])*100)/100:Math.round((n-balBefore(m+'-01')[wid])*1000)/1000;
+  try{if(Math.abs(diff)<0.0005){if(S.rows.some(r=>r.id===adjId(m,wid)))apply(await run('deleteEntry',adjId(m,wid)))}
+    else apply(await run('saveEntry',{id:adjId(m,wid),kind:'adj',side:s,cur:s==='in'?'INR':'OMR',date:m+'-01',month:m,amt:diff,wallet:wid,note:'Start of month balance corrected',ts:Date.now()}));
+    markStart(m);toast(w.name+' set to '+money(s,n))}catch(e){toast('Not saved, try again.')}}
+function markStart(m){const l=S.cfg.startOk||[];if(!l.includes(m)){S.cfg.startOk=l.concat(m);saveCfg()}render()}
 function months(){const set=new Set(S.rows.map(r=>r.month).filter(m=>/^\d{4}-\d\d$/.test(m)));set.add(today().slice(0,7));return [...set].sort().reverse()}
 function shiftM(m,n){const [y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 const short=n=>n>=100000?Math.round(n/1000)+'k':n>=1000?(n/1000).toFixed(1).replace('.0','')+'k':String(Math.round(n));
@@ -216,8 +236,9 @@ const short=n=>n>=100000?Math.round(n/1000)+'k':n>=1000?(n/1000).toFixed(1).repl
 function render(){if(S.view==='home')renderHome();else if(S.view==='report')renderReport();else renderMonth()}
 /* salary-period report: each period runs 28th to 27th and closes at the end of the 27th */
 const MS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-function perOf(d){let [y,m,day]=d.split('-').map(Number);if(day<28){m--;if(!m){m=12;y--}}return y+'-'+pad(m)}
-function perLabel(p,yr){const [y,m]=p.split('-').map(Number),e=new Date(y,m,27);return '28 '+MS[m-1]+(yr&&e.getFullYear()!==y?' '+y:'')+' – 27 '+MS[e.getMonth()]+' '+e.getFullYear()}
+function perOf(d){return d.slice(0,7)}
+const lastDay=p=>{const [y,m]=p.split('-').map(Number);return new Date(y,m,0).getDate()};
+function perLabel(p){const [y,m]=p.split('-').map(Number);return '1 – '+lastDay(p)+' '+MS[m-1]+' '+y}
 function perTot(p){const t={oi:0,oe:0,sent:0,fee:0,recv:0,ii:0,ie:0,n:0,cats:{om:{},in:{}}};
   for(const r of S.rows){if(!/^\d{4}-\d\d-\d\d$/.test(r.date)||perOf(r.date)!==p)continue;t.n++;
     if(r.kind==='rem'){t.sent+=r.amt;t.fee+=r.fee;t.recv+=r.inr}
@@ -226,16 +247,16 @@ function perTot(p){const t={oi:0,oe:0,sent:0,fee:0,recv:0,ii:0,ie:0,n:0,cats:{om
   t.oleft=t.oi-t.oe-t.sent-t.fee;t.ileft=t.recv+t.ii-t.ie;return t}
 function periods(){const cur=perOf(today());const ds=S.rows.map(r=>r.date).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort();
   const out=[];let p=ds.length?perOf(ds[0]):cur;if(p>cur)p=cur;while(p<=cur){out.push(p);p=shiftM(p,1)}return out.reverse()}
-function renderReport(){const cur=perOf(today()),ps=periods(),[cy,cm]=cur.split('-').map(Number),ce=new Date(cy,cm,27);
+function renderReport(){const cur=perOf(today()),ps=periods(),endTxt=lastDay(cur)+' '+MS[+cur.slice(5)-1];
   const closed=ps.filter(p=>p!==cur);
   $('#band').innerHTML=`<div class="top"><button class="ib" data-act="home">‹ Home</button><span class="mt">Report</span><button class="ib" data-act="print" aria-label="Save as PDF">PDF</button></div>
-    <div class="lbl">Salary periods, 28th to 27th</div><div class="big" style="font-size:20px">${esc(closed.length+' closed · '+perLabel(cur)+' running')}</div>
-    <div class="status">Each period closes by itself at the end of the 27th. Made ${esc(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}.</div>`;
+    <div class="lbl">Every month, 1st to month end</div><div class="big" style="font-size:20px">${esc(closed.length+' closed · '+perLabel(cur)+' running')}</div>
+    <div class="status">Each month closes by itself at the end of its last day. Made ${esc(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}.</div>`;
   const tr=(l,a,b,c)=>`<tr${c?' class="'+c+'"':''}><td>${esc(l)}</td><td>${a}</td><td>${b}</td></tr>`;
-  const sum=`<section class="card"><h2>All periods</h2><table class="rp"><tr><th>Period</th><th>Oman spent</th><th>India spent</th><th>Left in Oman</th></tr>${ps.map(p=>{const t=perTot(p);return `<tr><td>${esc(perLabel(p,1))}${p===cur?' <span class="pill run">running</span>':''}</td><td>${esc(plain('om',t.oe))}</td><td>${esc(plain('in',t.ie))}</td><td class="${t.oleft<0?'neg':''}">${esc(signed('om',t.oleft))}</td></tr>`}).join('')}</table></section>`;
+  const sum=`<section class="card"><h2>All periods</h2><table class="rp"><tr><th>Period</th><th>Oman spent</th><th>India spent</th><th>Left in Oman</th></tr>${ps.map(p=>{const t=perTot(p);return `<tr><td>${esc(perLabel(p))}${p===cur?' <span class="pill run">running</span>':''}</td><td>${esc(plain('om',t.oe))}</td><td>${esc(plain('in',t.ie))}</td><td class="${t.oleft<0?'neg':''}">${esc(signed('om',t.oleft))}</td></tr>`}).join('')}</table></section>`;
   const cards=ps.map(p=>{const t=perTot(p),run=p===cur;
     const cat=s=>Object.entries(t.cats[s]).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr class="sub"><td>&nbsp;&nbsp;${esc(c)}</td><td colspan="2">${esc(plain(s,v))}</td></tr>`).join('');
-    return `<section class="card"><h2>${esc(perLabel(p,1))} <span class="pill${run?' run':''}">${run?'Running, closes 27 '+MS[ce.getMonth()]+' end of day':'Closed'}</span></h2>
+    return `<section class="card"><h2>${esc(perLabel(p))} <span class="pill${run?' run':''}">${run?'Running, closes '+endTxt+' end of day':'Closed'}</span></h2>
     ${t.n?`<table class="rp"><tr><th>Oman (OMR)</th><th colspan="2"></th></tr>
       ${tr('Income','',esc(plain('om',t.oi)))}${tr('Spent','',esc(plain('om',t.oe)))}${cat('om')}
       ${tr('Sent to India','',esc(plain('om',t.sent))+(t.fee?' + fee '+esc(plain('om',t.fee)):''))}
@@ -257,7 +278,8 @@ function renderHome(){
   const row=m=>{const t=tot(m);return `<button class="mrow" data-month="${m}"><span class="m"><b>${esc(mLabel(m))}</b><span>Oman spent ${esc(money('om',t.oe))} · India spent ${esc(money('in',t.ie))}</span></span><span class="a"><b class="${t.oleft<0?'neg':''}">${esc(signed('om',t.oleft))}</b><span>left in Oman</span></span><span class="chev">›</span></button>`};
   const bks=(S.cfg.books||[]).slice().sort((a,b)=>b.ts-a.ts).map(b=>b.id);
   const list=bks.map(row).join('')+months().map(row).join('');
-  $('#main').innerHTML=`<div class="side">
+  const cm=today().slice(0,7),showNew=!(S.cfg.startOk||[]).includes(cm)&&S.rows.some(r=>r.date<cm+'-01');
+  $('#main').innerHTML=`<div class="side">${showNew?`<section class="card"><h2>New month: ${esc(mLabel(cm))}</h2><div class="hint">Check your cash in hand and bank balance for the start of the month.</div><div class="acts" style="margin-top:10px"><button type="button" class="btn" data-month="${cm}" style="flex:1">Check cash balance</button></div></section>`:''}
     <section class="card"><h2>Total spent by month <span class="mini"><button data-cs="om" aria-pressed="${S.chart==='om'}">Oman</button><button data-cs="in" aria-pressed="${S.chart==='in'}">India</button></span></h2>
       <div class="chart" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${ms.map((m,i)=>`<button class="col${m===cur?' now':''}" data-month="${m}" aria-label="${esc(mLabel(m))}: ${esc(money(S.chart,vals[i]))}"><span class="v">${vals[i]?esc(short(vals[i])):''}</span><i style="height:${(vals[i]/mx*78).toFixed(1)}%"></i><span class="ml">${MN[+m.slice(5)-1].slice(0,3)}</span></button>`).join('')}</div>
       <div class="avg">${avg?'Average '+esc(money(S.chart,avg))+' a month. Tap a bar to open that month.':'Spending shows here once you add expenses.'}</div></section>
@@ -277,14 +299,14 @@ function renderMonth(){
     <div class="status">${esc(S.status)}</div>`;
   const cats=Object.entries(t.cats[s]).sort((a,b)=>b[1]-a[1]),spent=s==='om'?t.oe:t.ie,mx=cats.length?cats[0][1]:1;
   const rems=S.rows.filter(r=>r.month===m&&r.kind==='rem').sort((a,b)=>a.date<b.date?1:-1);
-  const f=S.filter,L=S.rows.filter(r=>r.month===m&&(r.side===s||(s==='in'&&r.kind==='rem')))
+  const f=S.filter,L=S.rows.filter(r=>r.month===m&&r.kind!=='adj'&&(r.side===s||(s==='in'&&r.kind==='rem')))
     .filter(r=>f==='all'||(f==='tr'?(r.kind==='rem'||r.kind==='move'):r.kind===f))
     .sort((a,b)=>a.date===b.date?b.ts-a.ts:(a.date<b.date?1:-1));
   let h='',d='';
   for(const r of L){if(r.date!==d){d=r.date;const ds=L.filter(x=>x.date===d&&x.kind==='exp').reduce((a,x)=>a+x.amt,0);
     h+=`<div class="day"><span>${esc(new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))}</span><span>${ds?'Spent '+esc(plain(s,ds)):''}</span></div>`}
     h+=row(r,s)}
-  $('#main').innerHTML=`<div class="side">
+  $('#main').innerHTML=`<div class="side">${startCard(m,s)}
     <section class="card"><h2>Where it went <small>${spent?esc(money(s,spent)):''}</small></h2><div class="bars">${cats.length?cats.map(([c,v])=>`<div class="bar"><div class="t"><span>${esc(c)}</span><b>${esc(plain(s,v))} <small style="color:var(--mute);font-weight:500">${Math.round(v/spent*100)}%</small></b></div><div class="tr"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div></div>`).join(''):'<div class="empty">No spending in '+SN[s]+' this month.</div>'}</div></section>
     <section class="card"><h2>Balance left in ${SN[s]} <small>${esc(signed(s,bal))}</small></h2>${walletList(s,b)}${rems.length?'<div class="hint" style="margin-top:10px">'+esc(s==='om'?'Sent home this month: '+money('om',t.sent)+' ('+money('in',t.recv)+')':'Received from Oman this month: '+money('in',t.recv))+'</div>':''}</section>
   </div>
@@ -332,7 +354,7 @@ async function viewAtt(a){$('#ovV').classList.add('on');const vb=$('#viewBody');
 async function load(){const tm=setTimeout(()=>{S.status='Still loading… check your connection.';render()},10000);
   try{apply(await run('getAll'))}catch(e){S.status='Couldn’t open the saved data on this device.';render()}clearTimeout(tm)}
 let saving=Promise.resolve();
-const saveCfg=()=>{const c=clone({cats:S.cfg.cats,wallets:S.cfg.wallets,books:S.cfg.books||[],rate:S.cfg.rate});saving=saving.then(()=>run('saveCfg',c)).catch(()=>toast('Settings not saved, try again.'))};
+const saveCfg=()=>{const c=clone({cats:S.cfg.cats,wallets:S.cfg.wallets,books:S.cfg.books||[],startOk:S.cfg.startOk||[],rate:S.cfg.rate});saving=saving.then(()=>run('saveCfg',c)).catch(()=>toast('Settings not saved, try again.'))};
 
 /* form */
 function opts(sel,list,val){sel.innerHTML=list.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');if(list.some(w=>w.id===val))sel.value=val}
@@ -446,6 +468,8 @@ document.addEventListener('click',e=>{
     return}
   if(c('[data-newbook]')){const nb=$('#newBook');nb.hidden=!nb.hidden;if(!nb.hidden)$('#nbName').focus();return}
   if(c('[data-nbadd]')){addBook();return}
+  if(x=c('[data-startw]')){setStart(S.month,x.dataset.startw);return}
+  if(c('[data-startok]')){markStart(S.month);toast('Start of month checked');return}
   if(x=c('[data-month]')){S.month=x.dataset.month;S.view='month';S.filter='all';render();scrollTo(0,0);return}
   if(x=c('[data-side]')){S.side=x.dataset.side;S.filter='all';render();return}
   if(x=c('[data-cs]')){S.chart=x.dataset.cs;render();return}
