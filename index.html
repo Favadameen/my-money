@@ -132,6 +132,7 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
   <label for="fAmt" id="amtLbl">Amount</label>
   <div class="amt"><span class="cur" id="fCur">OMR</span><input id="fAmt" type="number" inputmode="decimal" step="any" min="0" placeholder="0.000" required></div>
   <label for="fNote">Description</label><input id="fNote" placeholder="What was it? e.g. Lulu weekly shop">
+  <div id="bookBox"><label for="fBook">Wallet</label><select id="fBook"></select></div>
   <div class="two" id="wBox"><div id="fromBox"><label for="fW" id="wLbl">Wallet</label><select id="fW"></select></div><div id="toBox"><label for="fTo" id="toLbl">To</label><select id="fTo"></select></div></div>
   <div id="remBox">
     <div class="two"><div><label for="fRate">Bank rate (₹ per OMR)</label><input id="fRate" type="number" inputmode="decimal" step="any" min="0" placeholder="e.g. 220.50"></div>
@@ -150,8 +151,8 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 
 <div class="ov" id="ovS"><div class="sheet">
   <h2>Settings<button type="button" class="x" data-close aria-label="Close">×</button></h2>
-  <span class="sl">Wallets and starting balances</span>
-  <div class="hint">Type what each wallet held before you started tracking. Balances then follow your entries.</div>
+  <span class="sl">Bank &amp; cash accounts</span>
+  <div class="hint">Type what each account held before you started tracking. Balances then follow your entries.</div>
   <div id="sWal"></div>
   <div id="sCats"></div>
   <span class="sl">Google Sheet</span>
@@ -164,11 +165,15 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
   <div class="hint" id="bkMsg">Backup saves one file with all entries, settings and invoices. Keep it in Files, iCloud Drive or email it to yourself. Restore loads that file back.</div>
   <div class="acts"><button type="button" class="btn ghost" id="dlTotals" style="flex:1">Download monthly totals</button></div>
 </div></div>
+<div class="ov" id="ovB"><div class="sheet"><h2>Wallet<button type="button" class="x" data-close aria-label="Close">×</button></h2>
+  <label for="bName">Name</label><div class="addc"><input id="bName" maxlength="40"><button type="button" class="btn" id="bSave">Save</button></div>
+  <div class="acts" style="margin-top:18px"><button type="button" class="btn ghost" id="bDel" style="flex:1;color:#e0156b;border-color:#e0156b">Delete this wallet</button></div>
+  <div class="hint" id="bHint"></div></div></div>
 <div class="ov" id="ovV"><div class="sheet"><h2>Invoice<button type="button" class="x" data-close aria-label="Close">×</button></h2><div id="viewBody" class="empty">Loading…</div></div></div>
 <div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo" hidden>Undo</button></div>
 
 <script>
-const APP_V='202612300927';
+const APP_V='202701020753';
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -206,19 +211,20 @@ function setCfg(c){c=c||{};const d=clone(DEF);
 function apply(res){setCfg(res.cfg);S.rows=(res.rows||[]).map(norm);if(res.url){S.url=res.url;$('#sheetLink').href=res.url}S.loaded=true;S.status='';render();syncSoon()}
 
 /* sums */
-function tot(m){const t={oi:0,oe:0,sent:0,fee:0,recv:0,ii:0,ie:0,cats:{om:{},in:{}}};
-  for(const r of S.rows){if(r.month!==m)continue;
+function tot(m){const t={oi:0,oe:0,sent:0,fee:0,recv:0,ii:0,ie:0,oold:0,iold:0,n:0,cats:{om:{},in:{}}};
+  for(const r of S.rows){if(r.month!==m)continue;if(r.kind!=='adj')t.n++;
+    if(r.kind==='old'){if(r.side==='in')t.iold+=r.amt;else t.oold+=r.amt}
     if(r.kind==='rem'){t.sent+=r.amt;t.fee+=r.fee;t.recv+=r.inr}
     else if(r.kind==='inc'){if(r.side==='in')t.ii+=r.amt;else t.oi+=r.amt}
     else if(r.kind==='exp'){if(r.side==='in')t.ie+=r.amt;else t.oe+=r.amt;const c=t.cats[r.side],k=r.cat||'Other';c[k]=(c[k]||0)+r.amt}}
-  t.oleft=t.oi-t.oe-t.sent-t.fee;t.ileft=t.recv+t.ii-t.ie;return t}
+  t.oleft=t.oold+t.oi-t.oe-t.sent-t.fee;t.ileft=t.iold+t.recv+t.ii-t.ie;return t}
 function balances(){const b={};for(const w of S.cfg.wallets)b[w.id]=w.open;const add=(id,v)=>{if(id in b)b[id]+=v};
   for(const r of S.rows){if(r.kind==='exp')add(r.wallet,-r.amt);else if(r.kind==='inc')add(r.wallet,r.amt);
-    else if(r.kind==='rem'){add(r.wallet,-(r.amt+r.fee));add(r.to,r.inr)}else if(r.kind==='move'){add(r.wallet,-r.amt);add(r.to,r.amt)}else if(r.kind==='adj'||r.kind==='old')add(r.wallet,r.amt)}
+    else if(r.kind==='rem'){add(r.wallet,-(r.amt+r.fee));add(r.to,r.inr)}else if(r.kind==='move'){add(r.wallet,-r.amt);add(r.to,r.amt)}else if(r.kind==='adj')add(r.wallet,r.amt)}
   return b}
 function balBefore(date,skip){const b={};for(const w of S.cfg.wallets)b[w.id]=w.open;const add=(id,v)=>{if(id in b)b[id]+=v};
   for(const r of S.rows){if(!(r.date<date)||r.id===skip)continue;if(r.kind==='exp')add(r.wallet,-r.amt);else if(r.kind==='inc')add(r.wallet,r.amt);
-    else if(r.kind==='rem'){add(r.wallet,-(r.amt+r.fee));add(r.to,r.inr)}else if(r.kind==='move'){add(r.wallet,-r.amt);add(r.to,r.amt)}else if(r.kind==='adj'||r.kind==='old')add(r.wallet,r.amt)}
+    else if(r.kind==='rem'){add(r.wallet,-(r.amt+r.fee));add(r.to,r.inr)}else if(r.kind==='move'){add(r.wallet,-r.amt);add(r.to,r.amt)}else if(r.kind==='adj')add(r.wallet,r.amt)}
   return b}
 const adjId=(m,w)=>'adj-'+m+'-'+w;
 function pStart(m){if(!isBook(m))return m+'-01';const b=(S.cfg.books||[]).find(x=>x.id===m)||{};if(b.start)return b.start;
@@ -242,7 +248,8 @@ async function setStart(m,wid){const w=S.cfg.wallets.find(x=>x.id===wid);if(!w)r
     else apply(await run('saveEntry',{id:adjId(m,wid),kind:'adj',side:s,cur:s==='in'?'INR':'OMR',date:pStart(m),month:m,amt:diff,wallet:wid,note:'Start of month balance corrected',ts:Date.now()}));
     markStart(m);toast(w.name+' set to '+money(s,n))}catch(e){toast('Not saved, try again.')}}
 function markStart(m){const l=S.cfg.startOk||[];if(!l.includes(m)){S.cfg.startOk=l.concat(m);saveCfg()}render()}
-function months(){const set=new Set(S.rows.map(r=>r.month).filter(m=>/^\d{4}-\d\d$/.test(m)));set.add(today().slice(0,7));return [...set].sort().reverse()}
+function months(){const set=new Set(S.rows.filter(r=>r.kind!=='adj').map(r=>r.month).filter(m=>/^\d{4}-\d\d$/.test(m)));return [...set].sort().reverse()}
+function sections(){return (S.cfg.books||[]).slice().sort((a,b)=>b.ts-a.ts).map(b=>b.id).concat(months())}
 function shiftM(m,n){const [y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 const short=n=>n>=100000?Math.round(n/1000)+'k':n>=1000?(n/1000).toFixed(1).replace('.0','')+'k':String(Math.round(n));
 
@@ -261,25 +268,22 @@ function perTot(p){const t={oi:0,oe:0,sent:0,fee:0,recv:0,ii:0,ie:0,n:0,cats:{om
   t.oleft=t.oi-t.oe-t.sent-t.fee;t.ileft=t.recv+t.ii-t.ie;return t}
 function periods(){const cur=perOf(today());const ds=S.rows.map(r=>r.date).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort();
   const out=[];let p=ds.length?perOf(ds[0]):cur;if(p>cur)p=cur;while(p<=cur){out.push(p);p=shiftM(p,1)}return out.reverse()}
-function renderReport(){const cur=perOf(today()),ps=periods(),endTxt=lastDay(cur)+' '+MS[+cur.slice(5)-1];
-  const closed=ps.filter(p=>p!==cur);
+function renderReport(){const secs=sections();
   $('#band').innerHTML=`<div class="top"><button class="ib" data-act="home">‹ Home</button><span class="mt">Report</span><span style="display:flex;gap:8px"><a class="ib" id="rpSheet" target="_blank" rel="noopener" href="${esc(S.cfg.gsUrl||'#')}" style="text-decoration:none;${S.cfg.gsUrl?'':'display:none'}">Sheet</a><button class="ib" data-act="print" aria-label="Save as PDF">PDF</button></span></div>
-    <div class="lbl">Every month, 1st to month end</div><div class="big" style="font-size:20px">${esc(closed.length+' closed · '+perLabel(cur)+' running')}</div>
-    <div class="status">Each month closes by itself at the end of its last day. Made ${esc(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}.</div>`;
-  const tr=(l,a,b,c)=>`<tr${c?' class="'+c+'"':''}><td>${esc(l)}</td><td>${a}</td><td>${b}</td></tr>`;
-  const sum=`<section class="card"><h2>All periods</h2><table class="rp"><tr><th>Period</th><th>Oman spent</th><th>India spent</th><th>Left in Oman</th></tr>${ps.map(p=>{const t=perTot(p);return `<tr><td>${esc(perLabel(p))}${p===cur?' <span class="pill run">running</span>':''}</td><td>${esc(plain('om',t.oe))}</td><td>${esc(plain('in',t.ie))}</td><td class="${t.oleft<0?'neg':''}">${esc(signed('om',t.oleft))}</td></tr>`}).join('')}</table></section>`;
-  const cards=ps.map(p=>{const t=perTot(p),run=p===cur;
+    <div class="lbl">Your wallets</div><div class="big" style="font-size:20px">${secs.length} wallet${secs.length===1?'':'s'}</div>
+    <div class="status">Updated by itself with every entry. Made ${esc(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}.</div>`;
+  const tr=(l,v,c)=>`<tr${c?' class="'+c+'"':''}><td>${esc(l)}</td><td></td><td>${v}</td></tr>`;
+  const sum=`<section class="card"><h2>All wallets</h2><table class="rp"><tr><th>Wallet</th><th>Oman spent</th><th>Left in Oman</th><th>India spent</th><th>Left in India</th></tr>${secs.map(m=>{const t=tot(m);return `<tr><td>${esc(mLabel(m))}</td><td>${esc(plain('om',t.oe))}</td><td class="${t.oleft<0?'neg':''}">${esc(signed('om',t.oleft))}</td><td>${esc(plain('in',t.ie))}</td><td class="${t.ileft<0?'neg':''}">${esc(signed('in',t.ileft))}</td></tr>`}).join('')}</table></section>`;
+  const cards=secs.map(m=>{const t=tot(m);
     const cat=s=>Object.entries(t.cats[s]).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr class="sub"><td>&nbsp;&nbsp;${esc(c)}</td><td colspan="2">${esc(plain(s,v))}</td></tr>`).join('');
-    return `<section class="card"><h2>${esc(perLabel(p))} <span class="pill${run?' run':''}">${run?'Running, closes '+endTxt+' end of day':'Closed'}</span></h2>
-    ${t.n?`<table class="rp"><tr><th>Oman (OMR)</th><th colspan="2"></th></tr>
-      ${tr('Starting balance','',esc(signed('om',sideStart(p,'om'))))}${tr('Income','',esc(plain('om',t.oi)))}${tr('Spent','',esc(plain('om',t.oe)))}${cat('om')}
-      ${tr('Sent to India','',esc(plain('om',t.sent))+(t.fee?' + fee '+esc(plain('om',t.fee)):''))}
-      ${tr('Left in Oman','',esc(signed('om',t.oleft)),'tot')}${tr('Balance left at month end','',esc(signed('om',sideEnd(p,'om'))),'tot')}
+    return `<section class="card"><h2>${esc(mLabel(m))}</h2>${t.n?`<table class="rp"><tr><th>Oman (OMR)</th><th colspan="2"></th></tr>
+      ${tr('Old balance',esc(plain('om',t.oold)))}${tr('Income',esc(plain('om',t.oi)))}${tr('Spent',esc(plain('om',t.oe)))}${cat('om')}
+      ${tr('Sent to India',esc(plain('om',t.sent))+(t.fee?' + fee '+esc(plain('om',t.fee)):''))}${tr('Left in Oman',esc(signed('om',t.oleft)),'tot')}
       <tr><th>India (₹)</th><th colspan="2"></th></tr>
-      ${tr('Starting balance','',esc(signed('in',sideStart(p,'in'))))}${tr('Received from Oman','',esc(plain('in',t.recv)))}${t.ii?tr('Other income','',esc(plain('in',t.ii))):''}${tr('Spent','',esc(plain('in',t.ie)))}${cat('in')}
-      ${tr('Left in India','',esc(signed('in',t.ileft)),'tot')}${tr('Balance left at month end','',esc(signed('in',sideEnd(p,'in'))),'tot')}</table>`:'<div class="empty">No entries in this period.</div>'}</section>`}).join('');
-  $('#main').innerHTML=`<div class="side">${sum}</div><div>${cards}</div>`}
-function walletList(s,b){const ws=wallets(s);return ws.length?ws.map(w=>`<div class="wl"><span>${esc(w.name)}</span><b class="${b[w.id]<0?'neg':''}">${esc(signed(s,b[w.id]))}</b></div>`).join(''):'<div class="empty">No wallets. Add one in Settings.</div>'}
+      ${tr('Old balance',esc(plain('in',t.iold)))}${tr('Received from Oman',esc(plain('in',t.recv)))}${t.ii?tr('Other income',esc(plain('in',t.ii))):''}${tr('Spent',esc(plain('in',t.ie)))}${cat('in')}
+      ${tr('Left in India',esc(signed('in',t.ileft)),'tot')}</table>`:'<div class="empty">No entries yet.</div>'}</section>`}).join('');
+  $('#main').innerHTML=`<div class="side">${sum}</div><div>${cards||'<section class="card"><div class="empty">Make a wallet with + New on the home screen.</div></section>'}</div>`}
+function walletList(s,b){const ws=wallets(s);return ws.length?ws.map(w=>`<div class="wl"><span>${esc(w.name)}</span><b class="${b[w.id]<0?'neg':''}">${esc(signed(s,b[w.id]))}</b></div>`).join(''):'<div class="empty">No accounts. Add one in Settings.</div>'}
 function renderHome(){
   const b=balances(),sum=s=>wallets(s).reduce((a,w)=>a+b[w.id],0);
   $('#band').innerHTML=`<div class="top"><h1>My money</h1><span style="display:flex;gap:8px"><button class="ib" data-act="report">Report</button><button class="ib" data-act="settings" aria-label="Settings">⚙</button></span></div>
@@ -289,27 +293,25 @@ function renderHome(){
   const ms=[];for(let i=N-1;i>=0;i--)ms.push(shiftM(cur,-i));
   const vals=ms.map(m=>{const t=tot(m);return S.chart==='om'?t.oe:t.ie}),mx=Math.max(...vals,1),used=vals.filter(v=>v>0);
   const avg=used.length?used.reduce((a,v)=>a+v,0)/used.length:0;
-  const row=m=>{const t=tot(m);return `<button class="mrow" data-month="${m}"><span class="m"><b>${esc(mLabel(m))}</b><span>Oman spent ${esc(money('om',t.oe))} · India spent ${esc(money('in',t.ie))}</span></span><span class="a"><b class="${t.oleft<0?'neg':''}">${esc(signed('om',t.oleft))}</b><span>left in Oman</span></span><span class="chev">›</span></button>`};
-  const bks=(S.cfg.books||[]).slice().sort((a,b)=>b.ts-a.ts).map(b=>b.id);
-  const list=bks.map(row).join('')+months().map(row).join('');
-  const cm=today().slice(0,7),showNew=!(S.cfg.startOk||[]).includes(cm)&&S.rows.some(r=>r.date<cm+'-01');
-  $('#main').innerHTML=`<div class="side">${showNew?`<section class="card"><h2>New month: ${esc(mLabel(cm))}</h2><div class="hint">Check your cash in hand and bank balance for the start of the month.</div><div class="acts" style="margin-top:10px"><button type="button" class="btn" data-month="${cm}" style="flex:1">Check cash balance</button></div></section>`:''}
+  const row=m=>{const t=tot(m);return `<button class="mrow" data-month="${m}"><span class="m"><b>${esc(mLabel(m))}</b><span>Oman spent ${esc(money('om',t.oe))} · India spent ${esc(money('in',t.ie))}</span></span><span class="a"><b class="${t.oleft<0?'neg':''}">${esc(signed('om',t.oleft))}</b><span>left · Oman</span></span><span class="chev">›</span></button>`};
+  const list=sections().map(row).join('')||'<div class="empty">No wallets yet. Tap + New to make one, like January, Dubai trip or Car.</div>';
+  $('#main').innerHTML=`<div class="side">
     <section class="card"><h2>Total spent by month <span class="mini"><button data-cs="om" aria-pressed="${S.chart==='om'}">Oman</button><button data-cs="in" aria-pressed="${S.chart==='in'}">India</button></span></h2>
-      <div class="chart" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${ms.map((m,i)=>`<button class="col${m===cur?' now':''}" data-month="${m}" aria-label="${esc(mLabel(m))}: ${esc(money(S.chart,vals[i]))}"><span class="v">${vals[i]?esc(short(vals[i])):''}</span><i style="height:${(vals[i]/mx*78).toFixed(1)}%"></i><span class="ml">${MN[+m.slice(5)-1].slice(0,3)}</span></button>`).join('')}</div>
-      <div class="avg">${avg?'Average '+esc(money(S.chart,avg))+' a month. Tap a bar to open that month.':'Spending shows here once you add expenses.'}</div></section>
-    <section class="card"><h2>Wallets <small>balance now</small></h2><div class="wal"><div><h3>Oman</h3>${walletList('om',b)}</div><div><h3>India</h3>${walletList('in',b)}</div></div></section>
+      <div class="chart" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${ms.map((m,i)=>`<button class="col${m===cur?' now':''}" aria-label="${esc(mLabel(m))}: ${esc(money(S.chart,vals[i]))}"><span class="v">${vals[i]?esc(short(vals[i])):''}</span><i style="height:${(vals[i]/mx*78).toFixed(1)}%"></i><span class="ml">${MN[+m.slice(5)-1].slice(0,3)}</span></button>`).join('')}</div>
+      <div class="avg">${avg?'Average '+esc(money(S.chart,avg))+' a month, by the date of each expense.':'Spending shows here once you add expenses.'}</div></section>
+    <section class="card"><h2>Bank &amp; cash <small>balance now</small></h2><div class="wal"><div><h3>Oman</h3>${walletList('om',b)}</div><div><h3>India</h3>${walletList('in',b)}</div></div></section>
   </div>
-  <section class="card"><h2>Months &amp; trips <button type="button" class="chip" data-newbook style="min-height:34px;padding:2px 12px">+ New</button></h2>
-    <div class="addc" id="newBook" hidden><input id="nbName" placeholder="e.g. January (from 28th) or Dubai trip" maxlength="40"><button type="button" class="btn" data-nbadd>Add</button></div>${list}</section>`;
+  <section class="card"><h2>My wallets <button type="button" class="chip" data-newbook style="min-height:34px;padding:2px 12px">+ New</button></h2>
+    <div class="addc" id="newBook" hidden><input id="nbName" placeholder="e.g. January, Dubai trip, Car" maxlength="40"><button type="button" class="btn" data-nbadd>Add</button></div>${list}</section>`;
 }
 function renderMonth(){
   const m=S.month,s=S.side,t=tot(m),b=balances();
   const bal=wallets(s).reduce((a,w)=>a+b[w.id],0);
-  const cal=!isBook(m),inc=s==='om'?t.oi:t.recv+t.ii,out=s==='om'?t.oe+t.sent+t.fee:t.ie;
-  const stats=[['Starting balance ✎',sideStart(m,s),'startbal'],[s==='om'?'Income':'Received',inc],[s==='om'?'Spent & sent':'Spent',out]];
-  $('#band').innerHTML=`<div class="top"><button class="ib" data-act="home">‹ Months</button><span class="mt">${esc(mLabel(m))}</span>${isBook(m)?'<button class="ib" data-act="bopt" aria-label="Rename or remove">⋯</button>':'<button class="ib" data-act="prev" aria-label="Previous month">‹</button><button class="ib" data-act="next" aria-label="Next month">›</button>'}</div>
+  const inc=s==='om'?t.oi:t.recv+t.ii,out=s==='om'?t.oe+t.sent+t.fee:t.ie,old=s==='om'?t.oold:t.iold;
+  const stats=[['Old balance ✎',old,'oldbal'],[s==='om'?'Income':'Received',inc],[s==='om'?'Spent & sent':'Spent',out]];
+  $('#band').innerHTML=`<div class="top"><button class="ib" data-act="home">‹ Wallets</button><span class="mt">${esc(mLabel(m))}</span><button class="ib" data-act="bopt" aria-label="Rename or delete">⋯</button></div>
     <div class="tabs"><button data-side="om" aria-pressed="${s==='om'}">Oman · OMR</button><button data-side="in" aria-pressed="${s==='in'}">India · ₹</button></div>
-    <div class="lbl">${cal?'Balance left in '+SN[s]+' at month end':'Balance left in '+SN[s]}</div><div class="big">${bigM(s,cal?sideEnd(m,s):sideStart(m,s)+inc-out)}</div>
+    <div class="lbl">Left in this wallet · ${SN[s]}</div><div class="big">${bigM(s,s==='om'?t.oleft:t.ileft)}</div>
     <div class="stats">${stats.map(([l,v,a])=>`<div class="st"${a?` data-${a} role="button" tabindex="0" style="cursor:pointer;text-decoration:underline dotted"`:''}><span>${l}</span><b>${esc((v<0?'−':'')+plain(s,Math.abs(v)))}</b></div>`).join('')}</div>
     <div class="status">${esc(S.status)}</div>`;
   const cats=Object.entries(t.cats[s]).sort((a,b)=>b[1]-a[1]),spent=s==='om'?t.oe:t.ie,mx=cats.length?cats[0][1]:1;
@@ -321,9 +323,9 @@ function renderMonth(){
   for(const r of L){if(r.date!==d){d=r.date;const ds=L.filter(x=>x.date===d&&x.kind==='exp').reduce((a,x)=>a+x.amt,0);
     h+=`<div class="day"><span>${esc(new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))}</span><span>${ds?'Spent '+esc(plain(s,ds)):''}</span></div>`}
     h+=row(r,s)}
-  $('#main').innerHTML=`<div class="side">${startCard(m,s)}
-    <section class="card"><h2>Where it went <small>${spent?esc(money(s,spent)):''}</small></h2><div class="bars">${cats.length?cats.map(([c,v])=>`<div class="bar"><div class="t"><span>${esc(c)}</span><b>${esc(plain(s,v))} <small style="color:var(--mute);font-weight:500">${Math.round(v/spent*100)}%</small></b></div><div class="tr"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div></div>`).join(''):'<div class="empty">No spending in '+SN[s]+' this month.</div>'}</div></section>
-    <section class="card"><h2>Balance now in ${SN[s]} <small>${esc(signed(s,bal))}</small></h2>${walletList(s,b)}${rems.length?'<div class="hint" style="margin-top:10px">'+esc(s==='om'?'Sent home this month: '+money('om',t.sent)+' ('+money('in',t.recv)+')':'Received from Oman this month: '+money('in',t.recv))+'</div>':''}</section>
+  $('#main').innerHTML=`<div class="side">
+    <section class="card"><h2>Where it went <small>${spent?esc(money(s,spent)):''}</small></h2><div class="bars">${cats.length?cats.map(([c,v])=>`<div class="bar"><div class="t"><span>${esc(c)}</span><b>${esc(plain(s,v))} <small style="color:var(--mute);font-weight:500">${Math.round(v/spent*100)}%</small></b></div><div class="tr"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div></div>`).join(''):'<div class="empty">No spending in '+SN[s]+' here yet.</div>'}</div></section>
+    <section class="card"><h2>Bank &amp; cash now in ${SN[s]} <small>${esc(signed(s,bal))}</small></h2>${walletList(s,b)}${rems.length?'<div class="hint" style="margin-top:10px">'+esc(s==='om'?'Sent home this month: '+money('om',t.sent)+' ('+money('in',t.recv)+')':'Received from Oman this month: '+money('in',t.recv))+'</div>':''}</section>
   </div>
   <section class="card"><h2>Entries <small>${L.length?L.length+(L.length>1?' entries':' entry'):''}</small></h2>
     <div class="chips">${[['all','All'],['exp','Spent'],['inc','Income'],['tr','Transfers'],['old','Old balance']].map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${f===k}">${l}</button>`).join('')}</div>
@@ -333,7 +335,7 @@ function row(r,s){
   const k=r.kind;let title,sub,amt,under='',cls=k;
   if(k==='rem'&&s==='om'){title='Sent to India';sub=[r.rate?'@ ₹'+r.rate.toFixed(2):'',wName(r.wallet)+' → '+wName(r.to)].filter(Boolean);amt='−'+money('om',r.amt);under=money('in',r.inr)+(r.fee?' · fee '+n3(r.fee):'')}
   else if(k==='rem'){title='From Oman';sub=['into '+wName(r.to)];amt='+'+money('in',r.inr);under=money('om',r.amt)+(r.rate?' @ '+r.rate.toFixed(2):'');cls='inc'}
-  else if(k==='old'){title='Old balance';sub=[wName(r.wallet)];amt='+'+money(s,r.amt);cls='move'}
+  else if(k==='old'){title='Old balance';sub=[];amt='+'+money(s,r.amt);cls='move'}
   else if(k==='move'){title='Moved';sub=[wName(r.wallet)+' → '+wName(r.to)];amt=money(s,r.amt)}
   else{title=r.cat||'Other';sub=k==='exp'?[]:[wName(r.wallet)];amt=(k==='exp'?'−':'+')+money(s,r.amt)}
   if(r.note)sub.unshift(r.note);if(r.att)sub.push('invoice attached');
@@ -357,7 +359,7 @@ const API={
   async deleteEntry(id){DB.rows=DB.rows.filter(r=>r.id!==id);await persist();return snap()},
   async saveCfg(c){DB.cfg=c;await persist();return true},
   async uploadFile(name,mime,data){const key='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await fSet(key,{name,mime,data});return {id:key,url:'local:'+key}}};
-const run=(fn,...a)=>API[fn](...a);
+const run=(fn,...a)=>fn==='saveCfg'||fn==='getAll'?API[fn](...a):saving.catch(()=>{}).then(()=>API[fn](...a));
 function totalsCsv(){const ms=[...new Set(S.rows.map(r=>r.month))].filter(m=>/^\d{4}-\d\d$/.test(m)).sort().reverse().concat((S.cfg.books||[]).map(b=>b.id));
   return ['Month,Oman income (OMR),Oman spent (OMR),Sent to India (OMR),Transfer fees (OMR),Oman left (OMR),India received from Oman (INR),India other income (INR),India spent (INR),India left (INR)']
     .concat(ms.map(m=>{const t=tot(m);return [isBook(m)?'"'+mLabel(m).replace(/"/g,"'")+'"':m,t.oi.toFixed(3),t.oe.toFixed(3),t.sent.toFixed(3),t.fee.toFixed(3),t.oleft.toFixed(3),t.recv.toFixed(2),t.ii.toFixed(2),t.ie.toFixed(2),t.ileft.toFixed(2)].join(',')})).join('\n')}
@@ -380,10 +382,10 @@ function setForm(){
   for(const x of $$('#fKind button')){x.setAttribute('aria-pressed',x.dataset.k===F.kind);if(x.dataset.k==='rem')x.hidden=F.side==='in'}
   $('#fCur').textContent=F.side==='in'?'₹':'OMR';$('#fAmt').placeholder=F.side==='in'?'0':'0.000';
   $('#amtLbl').textContent={exp:'Amount spent',inc:'Amount received',rem:'OMR sent',move:'Amount moved',old:'Old balance you had'}[F.kind];
-  $('#wLbl').textContent={exp:'Paid from',inc:'Into wallet',rem:'From wallet',move:'From wallet',old:'In wallet'}[F.kind];
+  $('#wLbl').textContent={exp:'Paid from',inc:'Into account',rem:'From account',move:'From account',old:'Account'}[F.kind];
   const wv=$('#fW').value||F.wallet,tv=$('#fTo').value||F.to;opts($('#fW'),wallets(F.side),wv);
-  $('#fromBox').hidden=F.kind==='exp';$('#wBox').hidden=F.kind==='exp';$('#attBox').hidden=F.kind!=='exp';
-  $('#toBox').hidden=!(F.kind==='rem'||F.kind==='move');$('#toLbl').textContent=F.kind==='rem'?'Into India wallet':'To wallet';
+  $('#fromBox').hidden=F.kind==='exp';$('#wBox').hidden=F.kind==='exp'||F.kind==='old';$('#attBox').hidden=F.kind!=='exp';
+  $('#toBox').hidden=!(F.kind==='rem'||F.kind==='move');$('#toLbl').textContent=F.kind==='rem'?'Into India account':'To account';
   if(F.kind==='rem')opts($('#fTo'),wallets('in'),tv);
   else if(F.kind==='move'){const ws=wallets(F.side);opts($('#fTo'),ws,tv);if($('#fTo').value===$('#fW').value&&ws.length>1)$('#fTo').value=ws.find(w=>w.id!==$('#fW').value).id}
   $('#remBox').hidden=F.kind!=='rem';
@@ -399,6 +401,8 @@ function openForm(r){
   $('#fAmt').value=r?r.amt:'';const tm=today().slice(0,7),vm=S.view==='month'?S.month:tm;
   $('#fDate').value=r?r.date:(vm===tm||isBook(vm)?today():vm+'-01');
   $('#fNote').value=r?.note||'';$('#fRate').value=r?.rate||S.cfg.rate||'';$('#fInr').value=r?.inr||'';$('#fFee').value=r?.fee||'';
+  {const list=sections();const want=r?r.month:(S.view==='month'?S.month:(list[0]||''));if(want&&!list.includes(want))list.unshift(want);
+   $('#fBook').innerHTML=list.map(m=>`<option value="${esc(m)}">${esc(mLabel(m))}</option>`).join('')+(list.length?'':'<option value="">Month of the date</option>');$('#fBook').value=want}
   S.file=null;S.att=r?.att||'';$('#fFile').value='';$('#newCat').hidden=true;showAtt();
   setForm();$('#ov').classList.add('on');setTimeout(()=>$('#fAmt').focus(),60);
 }
@@ -416,7 +420,7 @@ let tT;function toast(msg,undo){$('#tMsg').textContent=msg;const u=$('#tUndo');u
 async function save(e){
   e.preventDefault();const F=S.f,amt=num($('#fAmt').value),date=$('#fDate').value;
   if(!amt||!date){toast('Add an amount and a date.');return}
-  const d={id:S.edit?.id||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),kind:F.kind,side:F.side,cur:F.side==='in'?'INR':'OMR',date,month:S.edit?(isBook(S.edit.month)?S.edit.month:date.slice(0,7)):(S.view==='month'&&isBook(S.month)?S.month:date.slice(0,7)),
+  const d={id:S.edit?.id||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),kind:F.kind,side:F.side,cur:F.side==='in'?'INR':'OMR',date,month:$('#fBook').value||date.slice(0,7),
     amt:F.side==='in'?Math.round(amt*100)/100:Math.round(amt*1000)/1000,wallet:$('#fW').value,note:$('#fNote').value.trim(),ts:S.edit?.ts||Date.now()};
   if(!d.wallet&&F.kind!=='exp'){toast('Add a wallet in Settings first.');return}
   if(F.kind==='exp'||F.kind==='inc')d.cat=F.cat||'Other';
@@ -427,7 +431,7 @@ async function save(e){
   $('#fSave').disabled=true;
   try{if(F.kind==='exp'&&S.file){$('#fSave').textContent='Uploading…';const up=await run('uploadFile',S.file.name,S.file.mime,S.file.data);d.att=up.url}
     const res=await run('saveEntry',d);$('#ov').classList.remove('on');apply(res);
-    toast(S.view==='month'&&d.month!==S.month?'Saved to '+mLabel(d.month):'Saved');
+    toast(S.view!=='month'||d.month!==S.month?'Saved to '+mLabel(d.month):'Saved');
     if(d.kind==='rem'&&d.rate&&d.rate!==S.cfg.rate){S.cfg.rate=d.rate;saveCfg()}
   }catch(err){toast('Not saved, try again.')}
   $('#fSave').disabled=false;$('#fSave').textContent='Save';
@@ -437,30 +441,28 @@ async function del(){const r=S.edit;if(!r)return;const copy={...r};
 
 /* settings */
 function renderSettings(){
-  $('#sWal').innerHTML=['om','in'].map(s=>`<div class="wg"><b>${s==='om'?'Oman (OMR)':'India (₹)'}</b>${wallets(s).map(w=>`<div class="wrow"><input data-wn="${esc(w.id)}" value="${esc(w.name)}" aria-label="Wallet name"><input data-wo="${esc(w.id)}" type="number" inputmode="decimal" step="any" value="${w.open||''}" placeholder="Start" aria-label="Starting balance of ${esc(w.name)}"><button type="button" class="x" data-wrm="${esc(w.id)}" aria-label="Remove ${esc(w.name)}">×</button></div>`).join('')}<div class="wrow add"><input id="nw-${s}" placeholder="New wallet, e.g. Savings"><button type="button" class="btn" data-wadd="${s}">Add</button></div></div>`).join('');
+  $('#sWal').innerHTML=['om','in'].map(s=>`<div class="wg"><b>${s==='om'?'Oman (OMR)':'India (₹)'}</b>${wallets(s).map(w=>`<div class="wrow"><input data-wn="${esc(w.id)}" value="${esc(w.name)}" aria-label="Wallet name"><input data-wo="${esc(w.id)}" type="number" inputmode="decimal" step="any" value="${w.open||''}" placeholder="Start" aria-label="Starting balance of ${esc(w.name)}"><button type="button" class="x" data-wrm="${esc(w.id)}" aria-label="Remove ${esc(w.name)}">×</button></div>`).join('')}<div class="wrow add"><input id="nw-${s}" placeholder="New account, e.g. Savings"><button type="button" class="btn" data-wadd="${s}">Add</button></div></div>`).join('');
   $('#sCats').innerHTML=['om','in'].flatMap(s=>['exp','inc'].map(k=>`<span class="sl">${SN[s]} ${k==='exp'?'expense':'income'} categories</span><div class="chips cats">${S.cfg.cats[s][k].map(c=>`<span class="chip">${esc(c)}<button type="button" class="x" data-crm="${s}|${k}|${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join('')}</div><div class="addc"><input id="nc-${s}-${k}" placeholder="New category"><button type="button" class="btn" data-cadd="${s}|${k}">Add</button></div>`)).join('');
 }
 
 /* Google Sheet copy */
 const KN={exp:'Spent',inc:'Income',rem:'Sent to India',move:'Moved',adj:'Balance correction',old:'Old balance'};
-function sheetTabs(){const O='#,##0.000',I='#,##0.00',tabs=[];
-  const ps=periods();
-  const sum={name:'Summary',bold:[0],rows:[['Month','Oman income (OMR)','Oman spent (OMR)','Sent to India (OMR)','Fees (OMR)','Left in Oman (OMR)','India received (₹)','India other income (₹)','India spent (₹)','Left in India (₹)','Oman starting balance (OMR)','Oman balance left (OMR)','India starting balance (₹)','India balance left (₹)','Status']],fmt:[[]]};
-  const cur=perOf(today());
-  for(const p of ps){const t=perTot(p);sum.rows.push([perLabel(p),t.oi,t.oe,t.sent,t.fee,t.oleft,t.recv,t.ii,t.ie,t.ileft,sideStart(p,'om'),sideEnd(p,'om'),sideStart(p,'in'),sideEnd(p,'in'),p===cur?'Running':'Closed']);sum.fmt.push(['',O,O,O,O,O,I,I,I,I,O,O,I,I,''])}
+function sheetTabs(){const O='#,##0.000',I='#,##0.00',tabs=[],secs=sections();
+  const sum={name:'Summary',bold:[0],rows:[['Wallet','Oman old balance (OMR)','Oman income (OMR)','Oman spent (OMR)','Sent to India (OMR)','Fees (OMR)','Left in Oman (OMR)','India old balance (₹)','India received (₹)','India other income (₹)','India spent (₹)','Left in India (₹)']],fmt:[[]]};
+  for(const m of secs){const t=tot(m);sum.rows.push([mLabel(m),t.oold,t.oi,t.oe,t.sent,t.fee,t.oleft,t.iold,t.recv,t.ii,t.ie,t.ileft]);sum.fmt.push(['',O,O,O,O,O,O,I,I,I,I,I])}
   sum.rows.push([],['Updated '+new Date().toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})+' from FVD Expenses']);tabs.push(sum);
-  const block=(name,label,status,t,m)=>{const T={name,bold:[0],rows:[[label,status]],fmt:[[]]};const add=(r,f,b)=>{if(b)T.bold.push(T.rows.length);T.rows.push(r);T.fmt.push(['',f])};
-    add([]);add(['OMAN (OMR)',''],'',1);if(m)add(['Starting balance',sideStart(m,'om')],O);add(['Income',t.oi],O);
+  const used=new Set(['Summary','Entries']);
+  for(const m of secs){const t=tot(m);let name=mLabel(m).replace(/[\[\]*?:\/\\]/g,' ').slice(0,90);while(used.has(name))name+=' ';used.add(name);
+    const T={name,bold:[0],rows:[[mLabel(m),'']],fmt:[[]]};const add=(r,f,b)=>{if(b)T.bold.push(T.rows.length);T.rows.push(r);T.fmt.push(['',f])};
+    add([]);add(['OMAN (OMR)',''],'',1);add(['Old balance',t.oold],O);add(['Income',t.oi],O);
     for(const [c,v] of Object.entries(t.cats.om).sort((a,b)=>b[1]-a[1]))add(['   '+c,v],O);
-    add(['Total spent',t.oe],O,1);add(['Sent to India',t.sent],O);add(['Transfer fees',t.fee],O);add(['Left in Oman',t.oleft],O,1);if(m)add(['Balance left at month end',sideEnd(m,'om')],O,1);
-    add([]);add(['INDIA (₹)',''],'',1);if(m)add(['Starting balance',sideStart(m,'in')],I);add(['Received from Oman',t.recv],I);add(['Other income',t.ii],I);
+    add(['Total spent',t.oe],O,1);add(['Sent to India',t.sent],O);add(['Transfer fees',t.fee],O);add(['Left in Oman',t.oleft],O,1);
+    add([]);add(['INDIA (₹)',''],'',1);add(['Old balance',t.iold],I);add(['Received from Oman',t.recv],I);add(['Other income',t.ii],I);
     for(const [c,v] of Object.entries(t.cats.in).sort((a,b)=>b[1]-a[1]))add(['   '+c,v],I);
-    add(['Total spent',t.ie],I,1);add(['Left in India',t.ileft],I,1);if(m)add(['Balance left at month end',sideEnd(m,'in')],I,1);return T};
-  for(const p of ps)tabs.push(block(MS[+p.slice(5)-1]+' '+p.slice(0,4),perLabel(p),p===cur?'Running, closes '+lastDay(p)+' '+MS[+p.slice(5)-1]+' end of day':'Closed',perTot(p),p));
-  for(const b of S.cfg.books||[])if(S.rows.some(r=>r.month===b.id))tabs.push(block(('Trip: '+b.name.replace(/[\[\]*?:\/\\]/g,' ')).slice(0,90),b.name,'Trip',tot(b.id)));
-  const E={name:'Entries',bold:[0],rows:[['Date','Month or trip','Side','Type','Category','Description','Amount','Currency','Wallet','To wallet','Bank rate','Rupees received','Fee (OMR)']],fmt:[[]]};
-  for(const r of S.rows.slice().sort((a,b)=>a.date===b.date?b.ts-a.ts:(a.date<b.date?1:-1))){
-    E.rows.push([r.date,isBook(r.month)?mLabel(r.month):mLabel(r.date.slice(0,7)),SN[r.side],KN[r.kind]||r.kind,r.cat||'',r.note||'',r.amt,r.cur,wName(r.wallet),r.to?wName(r.to):'',r.rate||'',r.inr||'',r.fee||'']);
+    add(['Total spent',t.ie],I,1);add(['Left in India',t.ileft],I,1);tabs.push(T)}
+  const E={name:'Entries',bold:[0],rows:[['Date','Wallet','Side','Type','Category','Description','Amount','Currency','Account','To account','Bank rate','Rupees received','Fee (OMR)']],fmt:[[]]};
+  for(const r of S.rows.filter(r=>r.kind!=='adj').sort((a,b)=>a.date===b.date?b.ts-a.ts:(a.date<b.date?1:-1))){
+    E.rows.push([r.date,mLabel(r.month),SN[r.side],KN[r.kind]||r.kind,r.cat||'',r.note||'',r.amt,r.cur,r.kind==='old'?'':wName(r.wallet),r.to?wName(r.to):'',r.rate||'',r.inr||'',r.fee||'']);
     E.fmt.push(['@','','','','','',r.side==='in'?I:O,'','','','',I,O])}
   tabs.push(E);return tabs}
 let syncT,syncing=false,syncAgain=false;
@@ -493,12 +495,30 @@ if(sessionStorage.getItem('fvdUpd')){sessionStorage.removeItem('fvdUpd');setTime
 /* months & trips */
 function addBook(){const v=$('#nbName').value.trim().slice(0,40);if(!v){$('#nbName').focus();return}
   const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:v,ts:Date.now()};
-  S.cfg.books=(S.cfg.books||[]).concat(b);saveCfg();S.month=b.id;S.view='month';S.filter='all';render();scrollTo(0,0);toast('Added '+v+'. Tap + Add to put entries in it.')}
-function bookOpts(){const b=(S.cfg.books||[]).find(x=>x.id===S.month);if(!b)return;const n=S.rows.filter(r=>r.month===b.id).length;
-  const v=prompt('Rename "'+b.name+'"'+(n?'':', or clear the name to remove it')+':',b.name);if(v===null)return;const t=v.trim().slice(0,40);
-  if(t){b.name=t;saveCfg();render();return}
-  if(n){toast('Move or delete its '+n+' entries first.');return}
-  S.cfg.books=S.cfg.books.filter(x=>x!==b);saveCfg();S.view='home';render();toast('Removed '+b.name)}
+  S.cfg.books=(S.cfg.books||[]).concat(b);saveCfg();S.month=b.id;S.view='month';S.filter='all';render();scrollTo(0,0);toast('Added '+v+'. Tap Old balance ✎ or + Add.')}
+function bookOpts(){const m=S.month;$('#bName').value=mLabel(m);const n=S.rows.filter(r=>r.month===m&&r.kind!=='adj').length;
+  $('#bHint').textContent=n?'Deleting removes this wallet and its '+n+' entr'+(n>1?'ies':'y')+'. Make a Backup first if you may need them.':'This wallet has no entries.';$('#ovB').classList.add('on')}
+async function renameWallet(){const m=S.month,v=$('#bName').value.trim().slice(0,40);if(!v){$('#bName').focus();return}
+  if(isBook(m)){const b=S.cfg.books.find(x=>x.id===m);if(b){b.name=v;saveCfg()}$('#ovB').classList.remove('on');render();toast('Renamed');return}
+  const [y,mo]=m.split('-').map(Number);const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:v,ts:new Date(y,mo-1,1).getTime()};
+  S.cfg.books=(S.cfg.books||[]).concat(b);saveCfg();await saving;let res=null;
+  try{for(const r of S.rows.filter(r=>r.month===m))res=await run('saveEntry',{...r,month:b.id});if(res)apply(res)}catch(e){toast('Not saved, try again.');return}
+  S.month=b.id;$('#ovB').classList.remove('on');render();toast('Renamed')}
+async function deleteWallet(){const m=S.month,name=mLabel(m),rs=S.rows.filter(r=>r.month===m);
+  if(!confirm('Delete "'+name+'"'+(rs.length?' and its '+rs.filter(r=>r.kind!=='adj').length+' entries':'')+'? This can’t be undone.'))return;
+  try{if(isBook(m)){S.cfg.books=S.cfg.books.filter(x=>x.id!==m);saveCfg();await saving}let res=null;for(const r of rs)res=await run('deleteEntry',r.id);if(res)apply(res);else render()}catch(e){toast('Couldn’t delete, try again.');return}
+  $('#ovB').classList.remove('on');S.view='home';render();scrollTo(0,0);toast('Deleted '+name)}
+async function editOld(m,s){const t=tot(m),cur=s==='om'?t.oold:t.iold;
+  const v=prompt('Old balance in '+mLabel(m)+', '+SN[s]+' ('+(s==='in'?'₹':'OMR')+'):',String(s==='in'?Math.round(cur*100)/100:Math.round(cur*1000)/1000));if(v===null)return;
+  const n=num(v);if(v.trim()===''||!isFinite(n)){toast('Type a number.');return}
+  const olds=S.rows.filter(r=>r.month===m&&r.kind==='old'&&r.side===s);const keep=olds[0];
+  const ds=S.rows.filter(r=>r.month===m&&r.kind!=='adj').map(r=>r.date).sort();
+  try{let res=null;for(const r of olds.slice(1))res=await run('deleteEntry',r.id);
+    if(n===0){if(keep)res=await run('deleteEntry',keep.id)}
+    else res=await run('saveEntry',{...(keep||{id:'old-'+m+'-'+s+'-'+Date.now().toString(36),kind:'old',side:s,cur:s==='in'?'INR':'OMR',date:ds[0]||today(),month:m,wallet:firstW(s),note:'',ts:Date.now()}),amt:s==='in'?Math.round(n*100)/100:Math.round(n*1000)/1000});
+    if(res)apply(res);toast('Old balance set to '+money(s,n))}catch(e){toast('Not saved, try again.')}}
+$('#bSave').onclick=renameWallet;$('#bDel').onclick=deleteWallet;
+$('#bName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();renameWallet()}};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nbName'){e.preventDefault();addBook()}});
 
 /* events */
@@ -534,6 +554,7 @@ document.addEventListener('click',e=>{
   if(c('[data-newbook]')){const nb=$('#newBook');nb.hidden=!nb.hidden;if(!nb.hidden)$('#nbName').focus();return}
   if(c('[data-nbadd]')){addBook();return}
   if(x=c('[data-startw]')){setStart(S.month,x.dataset.startw);return}
+  if(c('[data-oldbal]')){editOld(S.month,S.side);return}
   if(c('[data-startbal]')){const sc=$('#startCard');if(sc){sc.scrollIntoView({behavior:'smooth',block:'start'});sc.animate&&sc.animate([{boxShadow:'0 0 0 3px #e0156b'},{boxShadow:'0 0 0 0 transparent'}],{duration:1200})}return}
   if(c('[data-startok]')){if(isBook(S.month)){const b=(S.cfg.books||[]).find(x=>x.id===S.month);if(b&&!b.start){b.start=pStart(b.id)}}markStart(S.month);toast('Start of month checked');return}
   if(x=c('[data-month]')){S.month=x.dataset.month;S.view='month';S.filter='all';render();scrollTo(0,0);return}
